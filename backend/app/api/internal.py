@@ -121,7 +121,8 @@ async def bot_state(body: dict = Depends(signed), state: State = Depends(get_sta
         return {"ok": True}
     if kind == "guilds":                                     # the complete list: anything missing is gone
         for guild in body["guilds"]:
-            await _upsert_guild(state, guild)
+            if not guild.get("unavailable"):                 # in an outage: still ours, but nothing new to store
+                await _upsert_guild(state, guild)
         present = [int(g["id"]) for g in body["guilds"]]
         for row in await state.pool.fetch("SELECT server_id FROM servers WHERE connected AND NOT (server_id = ANY($1::bigint[]))", present):
             await _forget_guild(state, row["server_id"])
