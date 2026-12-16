@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
-import { Activity as ActivityIcon, Bell, LayoutDashboard, LogOut, Menu, Search, Server as ServerIcon, ShieldCheck, Skull, Star, X } from "lucide-react";
+import { Activity as ActivityIcon, Bell, LayoutDashboard, KeyRound, LogOut, Menu, Palette, Pencil, Search, Server as ServerIcon, ShieldCheck, Skull, Star, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../authentication/Auth";
@@ -8,10 +8,13 @@ import { Avatar, Empty, IconButton, useToast } from "../components/ui";
 import { api, errorText } from "../lib/api";
 import { ago } from "../lib/format";
 import { useAdminLive, useConnected } from "../lib/live";
+import { T, brand, useSite } from "../lib/site";
 import type { Overview as OverviewData, Server } from "../lib/types";
 import { Moderation } from "../reviews/Moderation";
 import { ServerPage } from "../server-management/ServerPage";
+import { ChangePassword } from "./Account";
 import { ActivityCenter } from "./ActivityCenter";
+import { Look } from "./Look";
 import { Overview } from "./Overview";
 import { Owner } from "./Owner";
 import { Servers } from "./Servers";
@@ -20,17 +23,18 @@ import { WallAdmin } from "./WallAdmin";
 interface Notice { id: string; kind: string; title: string; detail: string; at: string | null; unread: boolean; link: string }
 
 function Logo() {
-  return <Link to="/admin" className="flex items-center gap-3"><img src="/assets/brand/mark.webp" alt="" width={36} height={36} className="rounded-md" /><span className="text-[17px] font-extrabold tracking-[-0.01em]"><span className="text-hot">RED</span>GUARD</span></Link>;
+  const { site } = useSite();
+  return <Link to="/admin" className="flex items-center gap-3"><img src={brand(site, "logo")} alt="" width={36} height={36} className="size-9 rounded-md object-contain" /><span className="text-[17px] font-extrabold tracking-[-0.01em]"><T>REDGUARD</T></span></Link>;
 }
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
-  const { me, can, signOut } = useAuth(), toast = useToast();
+  const { me, can, signOut } = useAuth(), toast = useToast(), [password, setPassword] = useState(false);
   const { data } = useQuery({ queryKey: ["overview"], queryFn: () => api<OverviewData>("/api/overview") });
   const connected = useConnected();
   const items: [string, string, ReactNode, boolean][] = [
     ["/admin", "Overview", <LayoutDashboard size={17} />, true], ["/admin/servers", "Servers", <ServerIcon size={17} />, true],
     ["/admin/activity", "Activity Center", <ActivityIcon size={17} />, can("logs.view")], ["/admin/reviews", "Reviews", <Star size={17} />, can("reviews.moderate")],
-    ["/admin/wall", "Naughty List", <Skull size={17} />, can("wall.manage")], ["/admin/owner", "Owner area", <ShieldCheck size={17} />, me.is_owner],
+    ["/admin/wall", "Naughty List", <Skull size={17} />, can("wall.manage")], ["/admin/owner", "Owner area", <ShieldCheck size={17} />, me.is_owner], ["/admin/look", "Look and names", <Palette size={17} />, me.is_owner],
   ];
   const bot = data?.bot;
   return <div className="flex h-full flex-col">
@@ -38,7 +42,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     <nav aria-label="Main" className="grid gap-0.5 px-2 py-3">
       {items.filter((i) => i[3]).map(([to, label, icon]) => (
         <NavLink key={to} to={to} end={to === "/admin"} onClick={onNavigate} className={({ isActive }) => `relative flex min-h-10 items-center gap-3 rounded-md px-3 font-medium transition-colors ${isActive ? "bg-raised text-bone" : "text-mute hover:text-bone"}`}>
-          {({ isActive }) => <>{isActive && <span aria-hidden className="absolute -left-2 top-0 h-full w-[3px] bg-hot after:absolute after:-bottom-1 after:left-0 after:size-[3px] after:rounded-b-full after:bg-hot" />}{icon}{label}</>}
+          {({ isActive }) => <>{isActive && <span aria-hidden className="absolute -left-2 top-0 h-full w-[3px] bg-hot after:absolute after:-bottom-1 after:left-0 after:size-[3px] after:rounded-b-full after:bg-hot" />}{icon}<T>{label}</T></>}
         </NavLink>))}
     </nav>
     <div className="mt-auto grid gap-3 border-t border-line p-4">
@@ -49,8 +53,8 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </div>
       <div className="flex items-center gap-2.5"><Avatar src={me.avatar_url} name={me.username} size={32} />
         <span className="min-w-0 flex-1"><span className="block truncate font-medium">{me.username}</span><span className="block text-[12px] text-mute">{me.is_owner ? "Owner" : "Administrator"}</span></span>
-        <IconButton label="Sign out" onClick={() => signOut().catch((e) => toast(errorText(e), "bad"))}><LogOut size={16} /></IconButton></div>
-    </div>
+        <IconButton label="Change password" onClick={() => setPassword(true)}><KeyRound size={16} /></IconButton><IconButton label="Sign out" onClick={() => signOut().catch((e) => toast(errorText(e), "bad"))}><LogOut size={16} /></IconButton></div>
+    </div><ChangePassword open={password} onClose={() => setPassword(false)} />
   </div>;
 }
 
@@ -112,8 +116,9 @@ function Notifications() {
 }
 
 export default function Dashboard() {
-  const [menu, setMenu] = useState(false), location = useLocation(), { can, me } = useAuth();
+  const [menu, setMenu] = useState(false), location = useLocation(), { can, me } = useAuth(), { editing, setEditing } = useSite();
   useAdminLive();
+  useEffect(() => () => setEditing(false), [setEditing]);
   useEffect(() => { document.title = "REDGUARD"; }, []);
   useEffect(() => setMenu(false), [location.pathname]);
   const no = <Empty title="You don't have access to this page">Ask the owner if you need it.</Empty>;
@@ -123,7 +128,7 @@ export default function Dashboard() {
       <motion.aside initial={{ x: -260 }} animate={{ x: 0 }} exit={{ x: -260 }} transition={{ type: "tween", duration: 0.2 }} onClick={(e) => e.stopPropagation()} className="h-full w-[260px] border-r border-line bg-pit">
         <IconButton label="Close menu" className="absolute right-2 top-2.5" onClick={() => setMenu(false)}><X size={18} /></IconButton><Sidebar onNavigate={() => setMenu(false)} /></motion.aside></motion.div>}</AnimatePresence>
     <div className="min-w-0">
-      <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-ink px-3 sm:px-6"><IconButton label="Open menu" className="lg:hidden" onClick={() => setMenu(true)}><Menu size={20} /></IconButton><GlobalSearch /><div className="ml-auto"><Notifications /></div></header>
+      <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-ink px-3 sm:px-6"><IconButton label="Open menu" className="lg:hidden" onClick={() => setMenu(true)}><Menu size={20} /></IconButton><GlobalSearch /><div className="ml-auto flex items-center gap-1">{me.is_owner && <IconButton label={editing ? "Stop editing names" : "Edit names on this page"} aria-pressed={editing} className={editing ? "bg-blood text-white" : ""} onClick={() => setEditing(!editing)}><Pencil size={16} /></IconButton>}<Notifications /></div></header>
       <main className="mx-auto w-full max-w-[1400px] p-4 sm:p-6">
         <Routes>
           <Route index element={<Overview />} />
@@ -132,6 +137,7 @@ export default function Dashboard() {
           <Route path="activity" element={can("logs.view") ? <ActivityCenter /> : no} />
           <Route path="reviews" element={can("reviews.moderate") ? <Moderation /> : no} />
           <Route path="wall" element={can("wall.manage") ? <WallAdmin /> : no} />
+          <Route path="look" element={me.is_owner ? <Look /> : no} />
           <Route path="owner/:tab?" element={me.is_owner ? <Owner /> : no} />
           <Route path="*" element={<Empty title="This page doesn't exist"><Link to="/admin" className="underline">Back to the overview</Link></Empty>} />
         </Routes>

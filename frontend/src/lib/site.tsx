@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { api, errorText } from "./api";
+import { asset } from "./asset";
 
 export interface Site { texts: Record<string, string>; colors: Record<string, string>; images: Record<string, string>; version: string }
 const EMPTY: Site = { texts: {}, colors: {}, images: {}, version: "" };
@@ -79,3 +80,7 @@ export function SiteProvider({ children }: { children: ReactNode }) {
   return <SiteContext.Provider value={value}>{children}
     {target && createPortal(<Editor key={target.original} {...target} close={() => setTarget(null)} />, host)}</SiteContext.Provider>;
 }
+/** The owner's own logo or banner, or the original one. */
+export const brand = (site: Site, which: "logo" | "banner", small = false) => site.images[which] ?? asset(which === "logo" ? "brand/mark.webp" : small ? "brand/banner-900.webp" : "brand/banner.webp");
+/** A page heading the owner can rename. */
+export const Title = ({ children, className = "" }: { children: string; className?: string }) => <h1 className={`m-0 text-xl font-semibold ${className}`}><T>{children}</T></h1>;
