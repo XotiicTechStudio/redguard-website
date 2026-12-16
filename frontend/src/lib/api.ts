@@ -38,7 +38,7 @@ export async function api<T>(path: string, options: { method?: string; body?: un
 export interface Upload { id: string; url: string; filename: string; width: number; height: number; bytes: number }
 
 /** XMLHttpRequest, because fetch can't report upload progress. */
-export function uploadImage(file: File, purpose: "message" | "icon" | "wall", onProgress?: (share: number) => void): Promise<Upload> {
+export function uploadImage(file: File, purpose: "message" | "icon" | "wall" | "brand", onProgress?: (share: number) => void): Promise<Upload> {
   return new Promise((resolve, reject) => {
     if (file.size > 8 * 1024 * 1024) return reject(new ApiError(413, "TOO_LARGE", "That image is larger than 8 MB."));
     const request = new XMLHttpRequest();

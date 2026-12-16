@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, Check, Copy, Loader2, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { label as words, useSite } from "../lib/site";
 import type { Status } from "../lib/types";
 
 type Tone = "primary" | "ghost" | "danger" | "quiet";
@@ -15,7 +16,7 @@ export function Button({ tone = "ghost", busy, icon, children, className = "", d
   return (
     <button type="button" {...rest} disabled={disabled || busy}
       className={`inline-flex min-h-9 items-center justify-center gap-2 rounded-md border px-3 py-1.5 text-[13px] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-45 ${TONES[tone]} ${className}`}>
-      {busy ? <Loader2 size={15} className="animate-spin" aria-hidden /> : icon}{children}
+      {busy ? <Loader2 size={15} className="animate-spin" aria-hidden /> : icon}{words(children)}
     </button>
   );
 }
@@ -34,14 +35,14 @@ export function ErrorBox({ text, onRetry }: { text: string; onRetry?: () => void
     {onRetry && <button className="font-semibold text-hot hover:underline" onClick={onRetry}>Try again</button>}
   </div>;
 }
-export const Note = ({ children }: { children: ReactNode }) => <div className="rounded-md border border-line bg-pit px-3 py-2.5 text-mute">{children}</div>;
+export const Note = ({ children }: { children: ReactNode }) => <div className="rounded-md border border-line bg-pit px-3 py-2.5 text-mute">{words(children)}</div>;
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
-  return <div className="grid place-items-center gap-1 px-4 py-12 text-center"><p className="m-0 font-semibold">{title}</p>{children && <div className="max-w-sm text-mute">{children}</div>}</div>;
+  return <div className="grid place-items-center gap-1 px-4 py-12 text-center"><p className="m-0 font-semibold">{words(title)}</p>{children && <div className="max-w-sm text-mute">{words(children)}</div>}</div>;
 }
 
 export function Panel({ title, action, children, className = "", flush }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string; flush?: boolean }) {
   return <section className={`panel min-w-0 ${className}`}>
-    {title && <header className="flex min-h-12 flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2"><h2 className="m-0 text-[14px] font-semibold">{title}</h2>{action}</header>}
+    {title && <header className="flex min-h-12 flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2"><h2 className="m-0 text-[14px] font-semibold">{words(title)}</h2>{action}</header>}
     <div className={flush ? "" : "p-4"}>{children}</div>
   </section>;
 }
@@ -49,13 +50,13 @@ export function Panel({ title, action, children, className = "", flush }: { titl
 export function Field({ label, hint, error, children, className = "" }: { label: string; hint?: ReactNode; error?: string | null; children: (id: string) => ReactNode; className?: string }) {
   const id = useId();
   return <div className={`grid content-start gap-1.5 ${className}`}>
-    <label htmlFor={id} className="label flex items-baseline justify-between gap-2"><span>{label}</span>{hint && <span className="num font-normal">{hint}</span>}</label>
+    <label htmlFor={id} className="label flex items-baseline justify-between gap-2"><span>{words(label)}</span>{hint && <span className="num font-normal">{hint}</span>}</label>
     {children(id)}{error && <p className="m-0 text-[12px] text-hot">{error}</p>}
   </div>;
 }
 export function Toggle({ checked, onChange, label, detail, disabled }: { checked: boolean; onChange: (value: boolean) => void; label: string; detail?: string; disabled?: boolean }) {
   return <button type="button" role="switch" aria-checked={checked} disabled={disabled} onClick={() => onChange(!checked)} className="flex w-full items-center justify-between gap-4 text-left disabled:opacity-50">
-    <span><span className="block font-medium">{label}</span>{detail && <span className="block text-[12px] text-mute">{detail}</span>}</span>
+    <span><span className="block font-medium">{words(label)}</span>{detail && <span className="block text-[12px] text-mute">{words(detail)}</span>}</span>
     <span className={`relative h-5 w-9 shrink-0 rounded-full border transition-colors ${checked ? "border-blood bg-blood" : "border-line-strong bg-ink"}`}>
       <span className={`absolute top-[2px] size-3.5 rounded-full transition-[left] ${checked ? "left-[18px] bg-white" : "left-[2px] bg-mute"}`} />
     </span>
@@ -81,7 +82,7 @@ export function Modal({ title, open, onClose, children, footer, wide }: { title:
   return <dialog ref={ref} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onMouseDown={(e) => e.target === ref.current && onClose()}
     className={`m-auto max-h-[92dvh] w-[calc(100%-24px)] overflow-hidden rounded-lg border border-line-strong bg-panel p-0 text-bone shadow-2xl backdrop:bg-ink/85 ${wide ? "max-w-3xl" : "max-w-lg"}`}>
     <div className="flex max-h-[92dvh] flex-col">
-      <header className="flex items-center justify-between gap-3 border-b border-line py-2 pl-5 pr-3"><h2 className="m-0 text-[15px] font-semibold">{title}</h2><IconButton label="Close" onClick={onClose}><X size={18} /></IconButton></header>
+      <header className="flex items-center justify-between gap-3 border-b border-line py-2 pl-5 pr-3"><h2 className="m-0 text-[15px] font-semibold">{words(title)}</h2><IconButton label="Close" onClick={onClose}><X size={18} /></IconButton></header>
       <div className="min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
       {footer && <footer className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3">{footer}</footer>}
     </div>
@@ -97,7 +98,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs:
   return <div role="tablist" aria-label={label} className="flex gap-0.5 overflow-x-auto border-b border-line [scrollbar-width:none]">
     {tabs.map((t) => <button key={t.key} role="tab" aria-selected={t.key === value} onClick={() => onChange(t.key)}
       className={`relative shrink-0 whitespace-nowrap px-3 py-2.5 text-[13px] font-semibold transition-colors ${t.key === value ? "text-bone" : "text-mute hover:text-bone"}`}>
-      {t.label}{t.key === value && <motion.span layoutId={`tab-${label}`} className="absolute inset-x-2 -bottom-px h-0.5 bg-hot" />}
+      {words(t.label)}{t.key === value && <motion.span layoutId={`tab-${label}`} className="absolute inset-x-2 -bottom-px h-0.5 bg-hot" />}
     </button>)}
   </div>;
 }
@@ -107,13 +108,13 @@ const STATUS: Record<Status, [string, string]> = {
   rejected: ["Refused", "bg-hot"], cancelled: ["Cancelled", "bg-mute"],
 };
 export function StatusMark({ status }: { status: Status }) {
-  const [label, color] = STATUS[status];
+  const [label, color] = STATUS[status], { t } = useSite();
   const live = status === "pending" || status === "running";
   return <span className="inline-flex items-center gap-2 whitespace-nowrap">
     <span className="relative grid size-2.5 place-items-center" aria-hidden>
       {live && <span className={`absolute size-2.5 animate-ping rounded-full ${color} opacity-60`} />}
       <motion.span key={status} initial={{ scale: 2.2 }} animate={{ scale: 1 }} className={`size-2 ${status === "failed" || status === "rejected" ? "rotate-45" : "rounded-full"} ${color}`} />
-    </span>{label}
+    </span>{t(label)}
   </span>;
 }
 

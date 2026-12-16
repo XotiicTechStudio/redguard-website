@@ -1,3 +1,4 @@
+import { asset } from "../lib/asset";
 import type { MotionValue } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 
@@ -82,7 +83,7 @@ export function Mascot({ level, className = "", onPoke }: { level: MotionValue<n
     const seen = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (visible && !frame && !stopped && start) { last = performance.now(); frame = requestAnimationFrame(start); } });
     let start: ((now: number) => void) | null = null, last = 0;
 
-    void Promise.all([load("/assets/jester/jester.webp"), load("/assets/jester/jaw.webp")]).then((images) => {
+    void Promise.all([load(asset("jester/jester.webp")), load(asset("jester/jaw.webp"))]).then((images) => {
       if (stopped) return;
       const program = gl.createProgram()!;
       for (const [kind, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
@@ -135,7 +136,7 @@ export function Mascot({ level, className = "", onPoke }: { level: MotionValue<n
 
   return (
     <button ref={button} type="button" onClick={onPoke} aria-label="Poke the jester to make it talk" className={`relative block aspect-square rounded-full border-0 bg-transparent p-0 ${className}`}>
-      {!alive && <img src="/assets/jester/still.webp" alt="" className="absolute inset-0 size-full [mask-image:radial-gradient(circle_closest-side,#000_82%,transparent_98%)]" />}
+      {!alive && <img src={asset("jester/still.webp")} alt="" className="absolute inset-0 size-full [mask-image:radial-gradient(circle_closest-side,#000_82%,transparent_98%)]" />}
       <canvas ref={canvas} aria-hidden className="absolute inset-0 size-full" />
     </button>
   );

@@ -75,6 +75,7 @@ export function useAdminLive() {
       else if (m.type === "stats") refresh("overview", "statistics", "servers");
       else if (m.type === "schedule") refresh("schedule");
       else if (m.type === "wall") refresh("wall");
+      else if (m.type === "site") refresh("site");
       else if (m.type === "notification") refresh("notifications", "reviews");
       else if (m.type === "resync") client.invalidateQueries();
     });
@@ -87,6 +88,7 @@ export function usePublicLive() {
   useEffect(() => visitors.subscribe((m) => {
     if (m.type === "reviews" || m.type === "resync") client.invalidateQueries({ queryKey: ["public-reviews"] });
     if (m.type === "wall" || m.type === "resync") client.invalidateQueries({ queryKey: ["public-wall"] });
+    if (m.type === "site" || m.type === "resync") client.invalidateQueries({ queryKey: ["site"] });
   }), [client]);
 }
 

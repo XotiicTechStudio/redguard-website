@@ -9,6 +9,8 @@ import "./index.css";
 import { ApiError } from "./lib/api";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
+import Privacy from "./pages/Privacy";
+import { SiteProvider } from "./lib/site";
 import NotFound from "./pages/NotFound";
 
 const Dashboard = lazy(() => import("./dashboard/Dashboard"));
@@ -20,18 +22,19 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={client}>
       <MotionConfig reducedMotion="user">
-        <ToastProvider>
+        <SiteProvider><ToastProvider>
           <BrowserRouter>
             <Suspense fallback={<div className="grid min-h-dvh place-items-center"><Spinner /></div>}>
               <Routes>
                 <Route path="/" element={<Landing />} />
-                <Route path="/login" element={<Login />} />
+                <Route path="/boo" element={<Login />} />
+                <Route path="/privacy" element={<Privacy />} />
                 <Route path="/admin/*" element={<Protected><Dashboard /></Protected>} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </Suspense>
           </BrowserRouter>
-        </ToastProvider>
+        </ToastProvider></SiteProvider>
       </MotionConfig>
     </QueryClientProvider>
   </StrictMode>,

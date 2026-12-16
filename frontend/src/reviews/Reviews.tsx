@@ -4,9 +4,10 @@ import { useEffect, useState } from "react";
 import { Button, ErrorBox, Field, Modal, Pager, Skeleton } from "../components/ui";
 import { api, errorText } from "../lib/api";
 import { dateOnly } from "../lib/format";
+import { T } from "../lib/site";
 import type { Voice } from "../lib/voice";
 
-interface PublicReviews { count: number; page: number; items: { id: string; display_name: string; rating: number; body: string; created_at: string }[] }
+interface PublicReviews { count: number; page: number; items: { id: string; display_name: string; rating: number; body: string; created_at: string; reply: { body: string; created_at: string } | null }[] }
 const STAR = "M12 1.8l3.1 6.7 7.3.9-5.4 5 1.4 7.2L12 18l-6.4 3.6L7 14.4l-5.4-5 7.3-.9z";
 
 const Star = ({ lit, size = 18 }: { lit: boolean; size?: number }) =>
@@ -23,7 +24,7 @@ export function ReviewForm({ open, onClose, voice }: { open: boolean; onClose: (
     api<{ token: string }>("/api/public/reviews/token").then((r) => setToken(r.token), (e) => setProblem(errorText(e)));
   }, [open]);
 
-  const choose = (n: number) => { setPicked(n); voice.say("five-stars"); };
+  const choose = (n: number) => { setPicked(n); voice.interject("five-stars"); };
   const submit = async () => {
     setBusy(true); setProblem("");
     try {
@@ -56,6 +57,7 @@ export function ReviewForm({ open, onClose, voice }: { open: boolean; onClose: (
           <Field label="Your review" hint={`${body.length}/1000`}>{(id) => <textarea id={id} className="field min-h-28 resize-y" maxLength={1000} value={body} onChange={(e) => setBody(e.target.value)} placeholder="At least 10 characters, no links" />}</Field>
           <div aria-hidden className="absolute -left-[9999px]"><label>Website<input tabIndex={-1} autoComplete="off" value={trap} onChange={(e) => setTrap(e.target.value)} /></label></div>
           {problem && <ErrorBox text={problem} />}
+          <p className="m-0 text-[12px] text-mute">Your name and text appear here only after approval. <a href="/privacy" target="_blank" rel="noopener" className="underline underline-offset-4 hover:text-bone">Privacy</a></p>
         </form>
       )}
     </Modal>
@@ -69,8 +71,8 @@ export function Reviews({ onWrite }: { onWrite: () => void }) {
     <section id="reviews" aria-labelledby="reviews-title" className="border-t border-line">
       <div className="mx-auto max-w-6xl px-5 py-24 sm:px-8">
         <div className="mb-10 flex flex-wrap items-end justify-between gap-5">
-          <div><h2 id="reviews-title" className="m-0 font-creep text-[clamp(2.2rem,6vw,3.75rem)] font-normal leading-none">What the naughty ones say</h2>
-            <p className="m-0 mt-3 text-mute">Every review here has five stars, because we don't accept anything else.</p></div>
+          <div><h2 id="reviews-title" className="m-0 font-creep text-[clamp(2.2rem,6vw,3.75rem)] font-normal leading-none"><T>What the naughty ones say</T></h2>
+            <p className="m-0 mt-3 text-mute"><T>Every review here has five stars, because we don't accept anything else.</T></p></div>
           <Button tone="primary" className="min-h-11 px-5" onClick={onWrite}>Leave a review</Button>
         </div>
         {error ? <ErrorBox text={errorText(error)} onRetry={() => refetch()} />
@@ -82,10 +84,11 @@ export function Reviews({ onWrite }: { onWrite: () => void }) {
                   <span role="img" aria-label="5 stars" className="flex gap-0.5">{[1, 2, 3, 4, 5].map((n) => <Star key={n} lit={n <= r.rating} size={15} />)}</span>
                   <p className="my-3 whitespace-pre-line break-words text-[16px]">{r.body}</p>
                   <p className="m-0 text-mute"><span className="font-semibold text-bone">{r.display_name}</span>, {dateOnly(r.created_at)}</p>
+                  {r.reply && <div className="mt-4 border-l-2 border-blood pl-4"><p className="m-0 font-semibold text-hot"><T>Respected Dev</T></p><p className="m-0 mt-1 whitespace-pre-line break-words">{r.reply.body}</p></div>}
                 </motion.li>))}</AnimatePresence>
             </ul>
             <div className="mt-6"><Pager page={page} pages={Math.ceil(data.count / 6)} onChange={setPage} /></div>
-          </> : <p className="m-0 border-l-2 border-blood py-2 pl-5 text-lg text-mute">No reviews yet. You could be the first one to admit it.</p>}
+          </> : <p className="m-0 border-l-2 border-blood py-2 pl-5 text-lg text-mute"><T>No reviews yet. You could be the first one to admit it.</T></p>}
       </div>
     </section>
   );

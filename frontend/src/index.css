@@ -57,6 +57,7 @@
 @keyframes wet { 0%, 100% { background-position: 120% 0; } 50% { background-position: -20% 100%; } }
 @keyframes creep { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(2.500%); } }
 @keyframes breathe { 0%, 100% { transform: translateY(0) rotate(-.4deg); } 50% { transform: translateY(-6px) rotate(.6deg); } }
+@keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.04); } }
 @keyframes flicker { 0%, 92%, 96%, 100% { opacity: 1; } 94% { opacity: .55; } 97% { opacity: .8; } }
 @keyframes edge-glow { 0%, 100% { box-shadow: 0 0 0 1px rgb(192 0 32 / .55), 0 0 18px rgb(192 0 32 / .12); } 50% { box-shadow: 0 0 0 1px rgb(255 23 56 / .8), 0 0 30px rgb(192 0 32 / .32); } }
 

@@ -100,7 +100,7 @@ async def callback(request: Request, code: str = "", error: str = "", state: Sta
             "AND created_at > now() - interval '15 minutes'", client)
         if count == 5:
             await record_security_event(state, "repeated_login_failures", client, {"count": count})
-        return finish(f"/login?error={reason}")
+        return finish(f"/boo?error={reason}")
 
     cookie = request.cookies.get(_state_cookie(state), "")
     row = None
@@ -110,7 +110,7 @@ async def callback(request: Request, code: str = "", error: str = "", state: Sta
     if row is None:
         return await failed("expired", "Login state was missing, expired or already used.")
     if error or not code:
-        return finish("/login?error=cancelled")
+        return finish("/boo?error=cancelled")
     try:
         user = await _fetch_identity(state, code, row["verifier"])
         user_id = int(user["id"])
@@ -134,7 +134,7 @@ async def callback(request: Request, code: str = "", error: str = "", state: Sta
     await state.pool.execute("DELETE FROM login_tickets WHERE expires_at < now() OR discord_id = $1", user_id)
     await state.pool.execute("INSERT INTO login_tickets (token_hash, discord_id, expires_at) VALUES ($1, $2, now() + interval '10 minutes')",
                              token_hash(token), user_id)
-    reply = finish("/login?step=password")
+    reply = finish("/boo?step=password")
     reply.set_cookie(_ticket_cookie(state), token, max_age=600, path="/", httponly=True,
                      secure=state.settings.secure_cookies, samesite="strict")
     return reply
