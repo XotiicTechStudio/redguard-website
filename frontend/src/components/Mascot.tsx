@@ -1,108 +1,142 @@
-import { motion, useMotionValue, useSpring, useTransform, type MotionValue } from "framer-motion";
+import type { MotionValue } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 
-type Point = [number, number];
-const UPPER: Point[] = [[92, 262], [130, 318], [270, 318], [308, 262]], LOWER: Point[] = [[92, 262], [118, 372], [282, 372], [308, 262]];
-const bezier = (p: Point[], t: number): Point => [0, 1].map((i) => (1 - t) ** 3 * p[0][i] + 3 * (1 - t) ** 2 * t * p[1][i] + 3 * (1 - t) * t * t * p[2][i] + t ** 3 * p[3][i]) as Point;
-/** Pointed teeth along a curve, small at the corners of the mouth and long in the middle. */
-function teeth(curve: Point[], amount: number, length: number, up: boolean): string {
-  let path = "";
-  for (let i = 0; i < amount; i++) {
-    const from = 0.04 + (i / amount) * 0.92, to = 0.04 + ((i + 1) / amount) * 0.92, a = bezier(curve, from), b = bezier(curve, to), m = bezier(curve, (from + to) / 2);
-    const size = length * (0.35 + 0.65 * Math.sin(Math.PI * (from + to) / 2)) * (i % 2 ? 1 : 0.82) * (up ? -1 : 1);
-    path += `M${a}Q${(a[0] + m[0]) / 2} ${m[1] + size * 0.5} ${m[0]} ${m[1] + size}Q${(b[0] + m[0]) / 2} ${m[1] + size * 0.5} ${b}Z`;
+const VERTEX = `attribute vec2 p; varying vec2 uv; void main(){ uv = vec2(p.x, 1.0 - p.y); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+/* The picture is bent, not cut into puppets: every movement fades out softly, so nothing tears. Units are pixels of the 1254 px artwork. */
+const FRAGMENT = `precision highp float;
+varying vec2 uv;
+uniform sampler2D art, jaw;
+uniform float open, time, calm, glow, tilt;
+uniform vec2 gaze, sway;
+const vec4 BOX = vec4(400.0, 620.0, 440.0, 250.0);
+float lip(float x){ return -2115.33 + x*(15.0361 + x*(-0.0304935 + x*(3.00012e-5 - x*1.23627e-8))); }
+float roof(float x){ return -1193.2 + x*(10.306 + x*(-0.0216692 + x*(2.15187e-5 - x*8.64124e-9))); }
+vec2 bell(vec2 q, vec2 at, float size, float phase){
+  float near = exp(-dot(q - at, q - at) / (size * size));
+  return vec2(sin(time * 1.1 + phase) * 7.0 - sway.x * 0.5, cos(time * 0.8 + phase) * 1.6) * near * calm;
+}
+void main(){
+  vec2 q = uv * 1254.0;
+  vec2 alpha = (q - vec2(627.0, 618.0)) / 1254.0;
+  float edge = 1.0 - smoothstep(0.405, 0.492, length(alpha));
+  if (edge <= 0.0) { gl_FragColor = vec4(0.0); return; }
+  q -= bell(q, vec2(199.,459.), 78., 0.) + bell(q, vec2(1078.,595.), 78., 1.7) + bell(q, vec2(267.,992.), 60., 3.1) + bell(q, vec2(469.,1097.), 55., 4.2)
+     + bell(q, vec2(631.,1119.), 60., 5.3) + bell(q, vec2(799.,1104.), 55., .9) + bell(q, vec2(997.,992.), 60., 2.3);
+  vec2 c = q - vec2(627.0, 610.0);
+  float head = 1.0 - smoothstep(0.35, 1.0, length(c / vec2(430.0, 500.0)));
+  q -= sway * head;
+  q.y -= sin(time * 0.75) * 3.0 * head * calm - open * 5.0 * head;
+  c = q - vec2(627.0, 860.0);
+  float a = tilt * head;
+  q = vec2(627.0, 860.0) + vec2(c.x + a * c.y, c.y - a * c.x);
+
+  vec2 l = (q - vec2(523.3, 534.0)) / vec2(62.0, 44.0), r = (q - vec2(722.7, 546.7)) / vec2(62.0, 44.0);
+  float eyes = max(1.0 - smoothstep(0.25, 1.0, length(l)), 1.0 - smoothstep(0.25, 1.0, length(r)));
+  vec3 color = texture2D(art, (q - gaze * eyes) / 1254.0).rgb;
+  float lit = max(exp(-dot(l, l) * 1.4), exp(-dot(r, r) * 1.4));
+  color *= mix(1.0, glow, clamp(lit * 1.6, 0.0, 1.0));
+  color.r += max(0.0, glow - 1.0) * lit * 0.35;
+
+  float u = (q.x - 621.7) / 205.0;
+  if (abs(u) < 1.0) {
+    float drop = open * 46.0 * (1.0 - u * u), low = lip(q.x) + drop;
+    float throat = smoothstep(roof(q.x) + 14.0, roof(q.x) + 70.0, q.y) * (1.0 - smoothstep(low - 10.0, low, q.y)) * (1.0 - u * u);
+    color += vec3(0.34, 0.0, 0.025) * throat * open * smoothstep(0.30, 0.04, max(color.r, color.g * 2.0));
+    vec2 j = (vec2(q.x, q.y - drop) - BOX.xy) / BOX.zw;
+    if (j.x > 0.0 && j.x < 1.0 && j.y > 0.0 && j.y < 1.0) { vec4 t = texture2D(jaw, j); color = mix(color, t.rgb * (1.0 - open * 0.12), t.a); }
   }
-  return path;
-}
-const UPPER_TEETH = teeth(UPPER, 13, 34, false), LOWER_TEETH = teeth(LOWER, 11, 27, true);
-const EYE = "M102 178C120 146 166 154 186 200C162 222 116 218 102 178Z";
+  gl_FragColor = vec4(color * edge, edge);
+}`;
 
-function Eye({ x, y, closed, flip }: { x: MotionValue<number>; y: MotionValue<number>; closed: boolean; flip?: boolean }) {
-  return (
-    <g transform={flip ? "translate(400 0) scale(-1 1)" : undefined}>
-      <path d={EYE} fill="#080506" stroke="#4a0a12" strokeWidth="5" strokeLinejoin="round" />
-      <g clipPath="url(#m-eye)">
-        {/* The whole face is mirrored, the direction of the look must not be. */}
-        <motion.g style={{ x: useTransform(x, (v) => flip ? -v : v), y }}>
-          <circle cx="146" cy="188" r="22" fill="#ff1738" opacity=".22" /><circle cx="146" cy="188" r="13" fill="#ff1738" /><circle cx="146" cy="188" r="5" fill="#fff2f2" />
-        </motion.g>
-        <motion.path d="M90 130H200V226H90Z" fill="#d9cccd" initial={false} animate={{ y: closed ? 0 : -100 }} transition={{ duration: 0.09 }} />
-      </g>
-      <path d="M134 214C130 246 139 258 134 282C131 296 143 296 141 282C138 260 146 244 143 217Z" fill="#a00018" />
-      <path d="M92 152C118 126 168 132 192 178" fill="none" stroke="#2a0a0f" strokeWidth="7" strokeLinecap="round" />
-    </g>
-  );
+function load(src: string) {
+  return new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 }
 
-/** An original character: a cracked porcelain jester. Its eyes follow you, and its jaw follows the voice. */
+/** Two critically damped steps: it starts and stops gently and never overshoots or jitters, at any frame rate. */
+class Glide {
+  private mid = 0; value = 0;
+  step(target: number, seconds: number, dt: number) {
+    const k = 1 - Math.exp(-dt / (seconds / 2));
+    this.mid += (target - this.mid) * k; this.value += (this.mid - this.value) * k;
+    return this.value;
+  }
+}
+
+/** The REDGUARD jester. Its eyes follow you, and its jaw follows the loudness of the voice. */
 export function Mascot({ level, className = "", onPoke }: { level: MotionValue<number>; className?: string; onPoke?: () => void }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  const toX = useMotionValue(0), toY = useMotionValue(0), x = useSpring(toX, { stiffness: 140, damping: 16 }), y = useSpring(toY, { stiffness: 140, damping: 16 });
-  const tiltX = useTransform(x, [-17, 17], [-5, 5]);
-  const jaw = useSpring(useTransform(level, (v) => v * 34), { stiffness: 900, damping: 38 });
-  const head = useTransform(jaw, (v) => -v * 0.18);
-  const [closed, setClosed] = useState(false);
+  const button = useRef<HTMLButtonElement>(null), canvas = useRef<HTMLCanvasElement>(null);
+  const [alive, setAlive] = useState(false);
 
   useEffect(() => {
-    let idle = 0, blink = 0, moved = 0;
+    const el = canvas.current!, gl = el.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false });
+    if (!gl) return;                                             // the still picture stays
+    let stopped = false, frame = 0, visible = true;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const aim = { x: 0, y: 0, at: 0 };
     const look = (e: PointerEvent) => {
-      const box = ref.current?.getBoundingClientRect();
-      if (!box) return;
-      const dx = e.clientX - (box.left + box.width / 2), dy = e.clientY - (box.top + box.height * 0.42), far = Math.hypot(dx, dy) || 1, reach = Math.min(1, far / 260);
-      toX.set((dx / far) * 17 * reach); toY.set((dy / far) * 12 * reach); moved = Date.now();
+      const b = button.current?.getBoundingClientRect();
+      if (!b) return;
+      const dx = e.clientX - (b.left + b.width / 2), dy = e.clientY - (b.top + b.height * 0.43), far = Math.hypot(dx, dy) || 1, reach = Math.min(1, far / 320);
+      aim.x = (dx / far) * reach; aim.y = (dy / far) * reach; aim.at = performance.now();
     };
-    const wander = () => {       // touch screens have no cursor to follow
-      if (Date.now() - moved > 5000) { toX.set((Math.random() - 0.5) * 32); toY.set((Math.random() - 0.4) * 18); }
-      idle = window.setTimeout(wander, 1400 + Math.random() * 2600);
-    };
-    const wink = () => { setClosed(true); setTimeout(() => setClosed(false), 130); blink = window.setTimeout(wink, 2500 + Math.random() * 4500); };
+    const seen = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (visible && !frame && !stopped && start) { last = performance.now(); frame = requestAnimationFrame(start); } });
+    let start: ((now: number) => void) | null = null, last = 0;
+
+    void Promise.all([load("/assets/jester/jester.webp"), load("/assets/jester/jaw.webp")]).then((images) => {
+      if (stopped) return;
+      const program = gl.createProgram()!;
+      for (const [kind, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
+        const shader = gl.createShader(kind)!;
+        gl.shaderSource(shader, source); gl.compileShader(shader); gl.attachShader(program, shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(shader));
+      }
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
+      gl.useProgram(program);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+      const p = gl.getAttribLocation(program, "p");
+      gl.enableVertexAttribArray(p); gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
+      images.forEach((image, i) => {
+        gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+        for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+        gl.uniform1i(gl.getUniformLocation(program, i ? "jaw" : "art"), i);
+      });
+      const at = Object.fromEntries(["open", "time", "calm", "glow", "tilt", "gaze", "sway"].map((n) => [n, gl.getUniformLocation(program, n)]));
+      const mouth = new Glide(), gx = new Glide(), gy = new Glide(), hx = new Glide(), hy = new Glide(), lean = new Glide(), shine = new Glide();
+      let wander = { x: 0, y: 0, until: 0 }, dark = 5000, born = performance.now();
+      start = (now) => {
+        frame = 0;
+        if (stopped || !visible) return;
+        const dt = Math.min(0.05, (now - last) / 1000); last = now;
+        const size = Math.min(1254, Math.round(el.clientWidth * Math.min(devicePixelRatio, 2)));
+        if (size && el.width !== size) { el.width = el.height = size; gl.viewport(0, 0, size, size); }
+        if (now - aim.at > 5000 && now > wander.until) wander = { x: Math.random() * 1.8 - 0.9, y: Math.random() * 1.2 - 0.5, until: now + 1800 + Math.random() * 3200 };
+        const to = now - aim.at > 5000 ? wander : aim, still = reduced.matches, loud = level.get();
+        const open = mouth.step(loud, loud > mouth.value ? 0.07 : 0.15, dt);
+        // Now and then the eyes go out for a moment.
+        const t = now - born, out = !still && t > dark && t < dark + 170;
+        if (t > dark + 170) dark = t + 4000 + Math.random() * 6000;
+        gl.uniform1f(at.open, open); gl.uniform1f(at.time, t / 1000); gl.uniform1f(at.calm, still ? 0 : 1);
+        gl.uniform1f(at.glow, shine.step(out ? 0.05 : 1 + open * 0.7 + (still ? 0 : Math.sin(t / 900) * 0.1), 0.1, dt));
+        gl.uniform2f(at.gaze, gx.step(to.x * 17, 0.22, dt), gy.step(to.y * 10, 0.22, dt));
+        gl.uniform2f(at.sway, hx.step(still ? 0 : to.x * 11, 0.7, dt), hy.step(still ? 0 : to.y * 6, 0.7, dt));
+        gl.uniform1f(at.tilt, lean.step(still ? 0 : to.x * 0.028 + Math.sin(t / 2600) * 0.014 + open * 0.012, 0.9, dt));
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        frame = requestAnimationFrame(start!);
+      };
+      last = performance.now(); frame = requestAnimationFrame(start); setAlive(true);
+    }, () => {});
     window.addEventListener("pointermove", look, { passive: true });
-    wander(); blink = window.setTimeout(wink, 3000);
-    return () => { window.removeEventListener("pointermove", look); clearTimeout(idle); clearTimeout(blink); };
-  }, [toX, toY]);
+    seen.observe(el);
+    return () => { stopped = true; cancelAnimationFrame(frame); seen.disconnect(); window.removeEventListener("pointermove", look); };
+  }, [level]);
 
   return (
-    <button ref={ref} type="button" onClick={onPoke} aria-label="Poke the jester to make it talk" className={`block border-0 bg-transparent p-0 ${className}`}>
-      <svg viewBox="0 0 400 480" className="block w-full overflow-visible" style={{ animation: "breathe 7s ease-in-out infinite" }} aria-hidden>
-        <defs>
-          <clipPath id="m-eye"><path d={EYE} /></clipPath>
-          <radialGradient id="m-face" cx=".42" cy=".3" r=".85"><stop offset="0" stopColor="#f5edef" /><stop offset=".55" stopColor="#d9cccd" /><stop offset="1" stopColor="#7c5a60" /></radialGradient>
-          <linearGradient id="m-jaw" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#c8b6b9" /><stop offset="1" stopColor="#6d4a51" /></linearGradient>
-        </defs>
-        {/* collar */}
-        <g stroke="#2a0509" strokeWidth="3" strokeLinejoin="round">
-          <path d="M72 392L20 470L92 448L118 480L160 446L200 480L240 446L282 480L308 448L380 470L328 392Z" fill="#8b0000" />
-          <path d="M96 392L70 446L122 430L160 452L200 430L240 452L278 430L330 446L304 392Z" fill="#1b090d" stroke="#c00020" />
-          {[20, 118, 200, 282, 380].map((cx) => <circle key={cx} cx={cx} cy={cx === 20 || cx === 380 ? 472 : 481} r="8" fill="#c00020" />)}
-        </g>
-        <motion.g style={{ rotate: tiltX, originX: "200px", originY: "380px" }}>
-          {/* hood and horns */}
-          <g fill="#6f0008" stroke="#2a0509" strokeWidth="4" strokeLinejoin="round">
-            <path d="M120 112C66 122 14 88 22 14C26 2 40 6 42 18C52 56 98 60 148 72Z" /><path d="M280 112C334 122 386 88 378 14C374 2 360 6 358 18C348 56 302 60 252 72Z" fill="#8b0000" />
-            <path d="M200 40C100 40 48 120 56 220C60 290 84 360 130 402H270C316 360 340 290 344 220C352 120 300 40 200 40Z" fill="#3a060b" />
-            <circle cx="30" cy="10" r="11" fill="#c00020" /><circle cx="370" cy="10" r="11" fill="#c00020" />
-          </g>
-          {/* the dark of the mouth */}
-          <path d="M90 258H310C314 340 286 408 200 418C114 408 86 340 90 258Z" fill="#080204" />
-          <ellipse cx="200" cy="372" rx="46" ry="20" fill="#5a0010" />
-          <motion.g style={{ y: jaw }}>
-            <path d="M92 262C118 372 282 372 308 262C312 330 288 384 236 416Q200 438 164 416C112 384 88 330 92 262Z" fill="url(#m-jaw)" stroke="#2a0a0f" strokeWidth="4" strokeLinejoin="round" />
-            <path d={LOWER_TEETH} fill="#efe3d6" stroke="#4a2026" strokeWidth="1.500" />
-            <path d="M200 426V402M180 418L184 404M220 418L216 404" stroke="#4a2026" strokeWidth="2.500" fill="none" strokeLinecap="round" />
-          </motion.g>
-          <motion.g style={{ y: head }}>
-            <path d="M200 62C116 62 76 122 78 194C79 222 84 244 92 262C130 318 270 318 308 262C316 244 321 222 322 194C324 122 284 62 200 62Z" fill="url(#m-face)" stroke="#2a0a0f" strokeWidth="4" strokeLinejoin="round" />
-            <path d={UPPER_TEETH} fill="#f7ede0" stroke="#4a2026" strokeWidth="1.500" />
-            {/* cracks */}
-            <path d="M232 64L222 96L240 118L228 148M240 118L262 130M222 96L204 104M84 210L104 224L100 244M318 224L298 236" fill="none" stroke="#4a2026" strokeWidth="2.500" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M200 80L213 102L200 124L187 102Z" fill="#c00020" stroke="#4a0a12" strokeWidth="2.500" />
-            <Eye x={x} y={y} closed={closed} /><Eye x={x} y={y} closed={closed} flip />
-            <path d="M192 226L184 250L196 246ZM208 226L216 250L204 246Z" fill="#2a0a0f" />
-            {/* stitches where the grin was cut wider */}
-            <path d="M92 262L76 240M74 250L86 238M82 260L94 250M308 262L324 240M326 250L314 238M318 260L306 250" stroke="#8b0000" strokeWidth="4" strokeLinecap="round" />
-          </motion.g>
-        </motion.g>
-      </svg>
+    <button ref={button} type="button" onClick={onPoke} aria-label="Poke the jester to make it talk" className={`relative block aspect-square rounded-full border-0 bg-transparent p-0 ${className}`}>
+      {!alive && <img src="/assets/jester/still.webp" alt="" className="absolute inset-0 size-full [mask-image:radial-gradient(circle_closest-side,#000_82%,transparent_98%)]" />}
+      <canvas ref={canvas} aria-hidden className="absolute inset-0 size-full" />
     </button>
   );
 }

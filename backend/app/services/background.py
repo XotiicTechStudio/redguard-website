@@ -81,6 +81,7 @@ async def purge(state: State) -> None:
     await pool.execute("DELETE FROM sessions WHERE expires_at < now() OR last_seen_at < now() - $1::interval",
                        timedelta(minutes=state.settings.session_idle_minutes))
     await pool.execute("DELETE FROM oauth_states WHERE expires_at < now()")
+    await pool.execute("DELETE FROM login_tickets WHERE expires_at < now()")
     await pool.execute("DELETE FROM security_events WHERE created_at < now() - $1::interval", keep)
     await pool.execute("DELETE FROM media WHERE expires_at < now()")
     await pool.execute("UPDATE reviews SET sender_hash = NULL WHERE sender_hash IS NOT NULL AND created_at < now() - $1::interval", keep)

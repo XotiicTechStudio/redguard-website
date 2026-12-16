@@ -21,7 +21,7 @@ export function useVoice(): Voice {
   const setup = useCallback(() => {
     if (parts.current) return parts.current;
     const context = new AudioContext(), analyser = context.createAnalyser(), voice = new Audio(), loop = new Audio(url("ambient"));
-    analyser.fftSize = 512;
+    analyser.fftSize = 1024;
     context.createMediaElementSource(voice).connect(analyser).connect(context.destination);
     loop.loop = true; loop.volume = 0.35;
     const samples = new Uint8Array(analyser.fftSize);
@@ -29,8 +29,7 @@ export function useVoice(): Voice {
       analyser.getByteTimeDomainData(samples);
       let sum = 0;
       for (const s of samples) sum += ((s - 128) / 128) ** 2;
-      const loud = Math.min(1, Math.sqrt(sum / samples.length) * 4.5);
-      level.set(Math.max(loud, level.get() * 0.8));              // opens fast, closes softly
+      level.set(Math.min(1, Math.max(0, Math.sqrt(sum / samples.length) - 0.018) * 4.2));     // the echo alone keeps the mouth shut; the mascot smooths this
       frame.current = requestAnimationFrame(follow);
     };
     const rest = () => { cancelAnimationFrame(frame.current); level.set(0); setSpeaking(false); };

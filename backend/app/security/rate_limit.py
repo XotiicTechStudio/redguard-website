@@ -26,6 +26,9 @@ class RateLimiter:
         if len(self._hits) > self._max_keys:
             self.prune()
 
+    def clear(self, key: str) -> None:
+        self._hits.pop(key, None)
+
     def prune(self, idle: float = 86_400) -> None:
         cutoff = time.monotonic() - idle
         for key in [k for k, v in self._hits.items() if not v or v[-1] < cutoff]:

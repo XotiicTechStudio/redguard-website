@@ -10,6 +10,7 @@ from ..errors import ApiError, not_found
 from ..models.requests import WallPropose, WallPublish
 from ..services import wall
 from ..services.audit import audit
+from ..services.privacy import refuse_admin_names
 from ..state import State, get_state
 
 router = APIRouter(prefix="/api", tags=["wall"])
@@ -44,6 +45,7 @@ async def propose(server_id: int, body: WallPropose, actor: Actor = Depends(scop
     server = await state.pool.fetchrow("SELECT * FROM servers WHERE server_id = $1 AND connected", server_id)
     if server is None:
         raise ApiError(409, "NOT_CONNECTED", "The bot must be in that server to add an entry.")
+    await refuse_admin_names(state, body.reason)
     event_at = await state.pool.fetchval(
         "SELECT requested_at FROM activity_logs WHERE operation_id = $1 AND server_id = $2 AND status = 'completed'",
         body.operation_id, server_id)

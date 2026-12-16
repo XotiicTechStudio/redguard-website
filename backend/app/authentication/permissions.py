@@ -16,7 +16,7 @@ PERMISSIONS: dict[str, str] = {
     "logs.view": "View activity history",
     "logs.export": "Export activity history",
     "reviews.moderate": "Moderate public reviews",
-    "wall.manage": "Propose Wall of Naughty entries",
+    "wall.manage": "Manage the Naughty List",
 }
 
 

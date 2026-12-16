@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Form, Response, UploadFile
 
 from ..authentication.permissions import Actor
 from ..authentication.sessions import current_actor, deny
-from ..errors import not_found
+from ..errors import forbidden, not_found
 from ..security.uploads import MAX_UPLOAD, clean_image
 from ..state import State, get_state
 
@@ -18,9 +18,12 @@ _PERMISSION = {"message": "messages.send", "icon": "server.settings", "wall": "w
 
 
 @router.post("/uploads", status_code=201)
-async def upload(file: UploadFile, purpose: Literal["message", "icon", "wall"] = Form(),
+async def upload(file: UploadFile, purpose: Literal["message", "icon", "wall", "brand"] = Form(),
                  actor: Actor = Depends(current_actor), state: State = Depends(get_state)):
-    if not actor.can(_PERMISSION[purpose]):
+    if purpose == "brand":
+        if not actor.is_owner:
+            raise forbidden()
+    elif not actor.can(_PERMISSION[purpose]):
         raise await deny(state, actor, f"Missing permission: {_PERMISSION[purpose]}")
     state.limiter.hit(f"upload:{actor.id}", 30, 600)
     image = await clean_image(await file.read(MAX_UPLOAD + 1), file.filename or "image", purpose)

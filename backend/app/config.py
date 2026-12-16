@@ -28,6 +28,8 @@ class Settings(BaseSettings):
 
     environment: str = Field(default="production", pattern="^(production|development)$")
     require_discord_2fa: bool = False
+    # Forgot your own password? Set this to true, restart once, sign in, choose a new one, then remove it again.
+    reset_owner_password: bool = False
     session_hours: int = Field(default=12, ge=1, le=168)
     session_idle_minutes: int = Field(default=120, ge=5, le=1440)
     security_log_days: int = Field(default=14, ge=1, le=30)

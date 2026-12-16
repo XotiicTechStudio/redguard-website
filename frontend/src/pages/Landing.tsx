@@ -66,7 +66,7 @@ export default function Landing() {
       <main>
         <section className="scan relative isolate flex min-h-dvh items-end overflow-hidden lg:items-center">
           <Blood />
-          <div className="relative z-10 mx-auto grid w-full max-w-7xl items-end gap-x-10 gap-y-6 px-5 pb-12 pt-[34vh] sm:px-8 lg:grid-cols-[1.55fr_1fr] lg:items-center lg:pb-10 lg:pt-[26vh]">
+          <div className="relative z-10 mx-auto grid w-full max-w-7xl items-end gap-x-10 gap-y-6 px-5 pb-12 pt-[26vh] sm:px-8 lg:grid-cols-[1.3fr_1fr] lg:items-center lg:pb-10 lg:pt-[26vh]">
             <div className="min-w-0">
               <motion.h1 {...show(2.1)} className="m-0 font-horror text-[clamp(1.3rem,3.7vw,3.3rem)] font-normal uppercase leading-[1.42] [text-shadow:0_2px_0_#080506,0_0_26px_#080506,0_0_6px_#080506]"
                 style={{ animation: "flicker 9s linear 5s infinite" }}>{headline(who)}</motion.h1>
@@ -81,8 +81,8 @@ export default function Landing() {
               </motion.div>
               <motion.div {...show(4.5)} className="mt-8"><Sound voice={voice} who={who} /></motion.div>
             </div>
-            <motion.div initial={{ opacity: 0, y: 160, rotate: 10 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ delay: 3.5, type: "spring", stiffness: 70, damping: 11 }} className="max-lg:order-first max-lg:mx-auto max-lg:w-[min(52vw,230px)]">
-              <Mascot level={voice.level} className="mx-auto w-full max-w-[400px]" onPoke={() => { voice.say(POKES[poke % POKES.length]); setPoke(poke + 1); }} />
+            <motion.div initial={{ opacity: 0, y: 160, rotate: 10 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ delay: 3.5, type: "spring", stiffness: 70, damping: 11 }} className="max-lg:order-first max-lg:mx-auto max-lg:w-[min(78vw,340px)]">
+              <Mascot level={voice.level} className="mx-auto w-full max-w-[560px]" onPoke={() => { voice.say(POKES[poke % POKES.length]); setPoke(poke + 1); }} />
             </motion.div>
           </div>
         </section>

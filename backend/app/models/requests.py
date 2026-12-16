@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import Field, field_validator
+from pydantic import ConfigDict, Field, SecretStr, field_validator
 
 from ..authentication.permissions import PERMISSIONS
 from .types import OneLine, Snowflake, Strict
@@ -12,6 +12,28 @@ from .types import OneLine, Snowflake, Strict
 
 class LoginStart(Strict):
     discord_id: Snowflake
+
+
+class Password(Strict):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=False)
+    password: SecretStr = Field(max_length=200)
+
+
+class PasswordChange(Password):
+    current: SecretStr = Field(max_length=200)
+
+
+class ReviewReply(Strict):
+    reply: str | None = Field(default=None, max_length=1000)
+
+
+class OwnerMessageSettings(Strict):
+    enabled: bool
+    message: str | None = Field(default=None, max_length=1500)
+
+
+class OwnerMessageSend(Strict):
+    message: str | None = Field(default=None, max_length=1500)
 
 
 class OperationRequest(Strict):

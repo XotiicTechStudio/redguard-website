@@ -17,7 +17,7 @@ router = APIRouter(prefix="/api/owner", tags=["owner"], dependencies=[Depends(ow
 
 def _admin(row, owner_id: int) -> dict:
     return {"id": str(row["discord_id"]), "username": row["username"], "avatar_url": row["avatar_url"],
-            "is_owner": row["discord_id"] == owner_id, "permissions": row["permissions"],
+            "is_owner": row["discord_id"] == owner_id, "password_set": row["password_hash"] is not None, "permissions": row["permissions"],
             "all_servers": row["all_servers"], "server_ids": [str(s) for s in row["server_ids"]], "active": row["active"],
             "created_at": row["created_at"].isoformat(),
             "last_login_at": row["last_login_at"].isoformat() if row["last_login_at"] else None,
@@ -86,6 +86,19 @@ async def remove_admin(admin_id: int, actor: Actor = Depends(owner_only), state:
     await state.hub.drop_user(admin_id)
     await audit(state, "admin.remove", "administrator", actor=actor, resource_id=str(admin_id), resource_name=old["username"],
                 before={"permissions": old["permissions"]}, result="Removed from the allowlist and signed out")
+    return {"ok": True}
+
+
+@router.post("/admins/{admin_id}/reset-password")
+async def reset_password(admin_id: int, actor: Actor = Depends(owner_only), state: State = Depends(get_state)):
+    """For a forgotten password. They choose a new one right after their next Discord sign-in."""
+    old = await _target(state, admin_id)
+    await state.pool.execute("UPDATE admins SET password_hash = NULL, password_set_at = NULL WHERE discord_id = $1", admin_id)
+    await state.pool.execute("DELETE FROM sessions WHERE discord_id = $1", admin_id)
+    await state.pool.execute("DELETE FROM login_tickets WHERE discord_id = $1", admin_id)
+    await state.hub.drop_user(admin_id)
+    await audit(state, "auth.password_reset", "security", actor=actor, resource_id=str(admin_id), resource_name=old["username"],
+                result="Password removed and signed out")
     return {"ok": True}
 
 

@@ -41,11 +41,11 @@ def _process(data: bytes, filename: str, purpose: str) -> CleanImage:
                 width, height, out = image.width, image.height, data   # re-encoding would break animation
             else:
                 image = ImageOps.exif_transpose(image)
-                limit = {"icon": 1024, "wall": 1280, "message": 4096}[purpose]
+                limit = {"icon": 1024, "wall": 1280, "brand": 2000, "message": 4096}[purpose]
                 image.thumbnail((limit, limit), Image.Resampling.LANCZOS)
                 image = image.convert("RGBA" if image.mode in ("RGBA", "LA", "P") else "RGB")
                 # Discord documents PNG/JPG/GIF for server icons, so WEBP icons become PNG.
-                kind = {"icon": "png", "wall": "webp"}.get(purpose, kind)
+                kind = {"icon": "png", "wall": "webp", "brand": "webp"}.get(purpose, kind)
                 buffer = io.BytesIO()
                 if kind == "jpg":
                     image.convert("RGB").save(buffer, "JPEG", quality=90, optimize=True)

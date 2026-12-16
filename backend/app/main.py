@@ -14,7 +14,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException
 
-from .api import activity, console, internal, media, moderation, notifications, owner, servers, wall
+from .api import activity, console, internal, media, moderation, notifications, owner, owner_message, servers, site, wall
 from .authentication import router as authentication
 from .config import Settings
 from .database.pool import create_pool, migrate
@@ -50,6 +50,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.redguard = state
         # The owner is always known, even before their first sign-in (the bot's ! commands need that).
         await pool.execute("INSERT INTO admins (discord_id) VALUES ($1) ON CONFLICT DO NOTHING", settings.owner_user_id)
+        if settings.reset_owner_password:
+            await pool.execute("UPDATE admins SET password_hash = NULL, password_set_at = NULL WHERE discord_id = $1", settings.owner_user_id)
+            await pool.execute("DELETE FROM sessions WHERE discord_id = $1", settings.owner_user_id)
+            log.warning("the owner's password was removed; now delete RESET_OWNER_PASSWORD again")
         for name in applied:
             await audit(state, "system.migration", "system", result=f"Database updated: {name}")
         loops = [asyncio.create_task(background.scheduler_loop(state)), asyncio.create_task(background.maintenance_loop(state))]
@@ -98,7 +102,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         await request.app.state.redguard.pool.fetchval("SELECT 1")
         return {"ok": True}
 
-    for module in (authentication, servers, activity, media, notifications, owner, reviews, wall, internal, console, moderation, websocket):
+    for module in (authentication, servers, activity, media, notifications, owner, reviews, wall, internal, console, moderation,
+                   owner_message, site, websocket):
         app.include_router(module.router)
     _serve_frontend(app, settings.static_dir)
     return app

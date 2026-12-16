@@ -1,4 +1,6 @@
-"""Discord OAuth2 sign-in. A typed ID only says who you claim to be; Discord proves it."""
+"""Sign-in in three steps: type your ID, prove on Discord that it's yours, then enter the account's long password.
+
+The password comes last on purpose: only someone who already controls the Discord account gets to guess."""
 from __future__ import annotations
 
 import base64
@@ -11,11 +13,13 @@ import httpx
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import RedirectResponse
 
-from ..models.requests import LoginStart
+from ..errors import ApiError
+from ..models.requests import LoginStart, Password, PasswordChange
 from ..security.crypto import client_hash, new_token, token_hash
 from ..security.events import record_security_event
 from ..services.audit import audit
 from ..state import State, get_state
+from .password import MIN_LENGTH, check_password, hash_password, require_strong
 from .permissions import PERMISSIONS, Actor
 from .sessions import check_origin, cookie_name, create_session, current_actor
 
@@ -25,6 +29,10 @@ router = APIRouter(prefix="/api/auth", tags=["authentication"])
 
 def _state_cookie(state: State) -> str:
     return "__Host-redguard-login" if state.settings.secure_cookies else "redguard_login_dev"
+
+
+def _ticket_cookie(state: State) -> str:
+    return "__Host-redguard-ticket" if state.settings.secure_cookies else "redguard_ticket_dev"
 
 
 def _avatar(user: dict) -> str | None:
@@ -122,11 +130,84 @@ async def callback(request: Request, code: str = "", error: str = "", state: Sta
         """INSERT INTO admins (discord_id, username, avatar_url, last_login_at) VALUES ($1, $2, $3, now())
            ON CONFLICT (discord_id) DO UPDATE SET username = $2, avatar_url = $3, last_login_at = now()""",
         user_id, name, _avatar(user))
-    reply = finish("/admin")
-    await create_session(state, reply, user_id, request.headers.get("user-agent", ""))
-    await audit(state, "auth.login", "security", administrator_id=user_id, administrator_name=name,
-                result="Signed in with Discord")
+    token = new_token()
+    await state.pool.execute("DELETE FROM login_tickets WHERE expires_at < now() OR discord_id = $1", user_id)
+    await state.pool.execute("INSERT INTO login_tickets (token_hash, discord_id, expires_at) VALUES ($1, $2, now() + interval '10 minutes')",
+                             token_hash(token), user_id)
+    reply = finish("/login?step=password")
+    reply.set_cookie(_ticket_cookie(state), token, max_age=600, path="/", httponly=True,
+                     secure=state.settings.secure_cookies, samesite="strict")
     return reply
+
+
+async def _ticket(request: Request, state: State = Depends(get_state)):
+    token = request.cookies.get(_ticket_cookie(state), "")
+    row = None
+    if token and len(token) <= 100:
+        row = await state.pool.fetchrow(
+            "SELECT t.token_hash, a.discord_id, a.username, a.avatar_url, a.password_hash FROM login_tickets t "
+            "JOIN admins a USING (discord_id) WHERE t.token_hash = $1 AND t.expires_at > now() AND (a.active OR a.discord_id = $2)",
+            token_hash(token), state.settings.owner_user_id)
+    if row is None:
+        raise ApiError(401, "NO_TICKET", "That sign-in took too long. Please start again.")
+    return row
+
+
+@router.get("/ticket")
+async def ticket(row=Depends(_ticket)):
+    """What the password screen needs to know. Only reachable after Discord confirmed the account."""
+    return {"username": row["username"], "avatar_url": row["avatar_url"], "first_time": row["password_hash"] is None,
+            "min_length": MIN_LENGTH}
+
+
+async def _verify(state: State, request: Request, discord_id: int, username: str | None, password: str, stored: str) -> None:
+    """Five wrong tries in 15 minutes lock the account's password for the rest of that time."""
+    key = f"password:{discord_id}"
+    state.limiter.hit(key, 5, 900)
+    if await check_password(password, stored):
+        state.limiter.clear(key)
+        return
+    await record_security_event(state, "wrong_password", client_hash(state.settings, request), {"account": str(discord_id)})
+    await audit(state, "auth.login", "security", status="failed", error_code="WRONG_PASSWORD", error_message="Wrong password.",
+                administrator_id=discord_id, administrator_name=username)
+    raise ApiError(403, "WRONG_PASSWORD", "That password is wrong.")
+
+
+@router.post("/password")
+async def password(body: Password, request: Request, response: Response, row=Depends(_ticket), state: State = Depends(get_state)):
+    check_origin(state, request)
+    secret, user_id, stored = body.password.get_secret_value(), row["discord_id"], row["password_hash"]
+    if stored is None:
+        require_strong(secret, user_id, row["username"])
+        if not await state.pool.fetchval("UPDATE admins SET password_hash = $2, password_set_at = now() "
+                                         "WHERE discord_id = $1 AND password_hash IS NULL RETURNING 1", user_id, await hash_password(secret)):
+            raise ApiError(409, "PASSWORD_EXISTS", "A password was just set for this account. Please sign in again.")
+        await audit(state, "auth.password_set", "security", administrator_id=user_id, administrator_name=row["username"], result="Password set")
+    else:
+        await _verify(state, request, user_id, row["username"], secret, stored)
+    if not await state.pool.fetchval("DELETE FROM login_tickets WHERE token_hash = $1 RETURNING 1", row["token_hash"]):
+        raise ApiError(401, "NO_TICKET", "That sign-in was already used. Please start again.")
+    response.delete_cookie(_ticket_cookie(state), path="/", secure=state.settings.secure_cookies, httponly=True, samesite="strict")
+    await create_session(state, response, user_id, request.headers.get("user-agent", ""))
+    await audit(state, "auth.login", "security", administrator_id=user_id, administrator_name=row["username"],
+                result="Signed in with Discord and password")
+    return {"ok": True}
+
+
+@router.post("/change-password")
+async def change_password(body: PasswordChange, request: Request, actor: Actor = Depends(current_actor), state: State = Depends(get_state)):
+    stored = await state.pool.fetchval("SELECT password_hash FROM admins WHERE discord_id = $1", actor.id)
+    if stored:
+        await _verify(state, request, actor.id, actor.username, body.current.get_secret_value(), stored)
+    secret = body.password.get_secret_value()
+    require_strong(secret, actor.id, actor.username)
+    await state.pool.execute("UPDATE admins SET password_hash = $2, password_set_at = now() WHERE discord_id = $1",
+                             actor.id, await hash_password(secret))
+    gone = await state.pool.fetch("DELETE FROM sessions WHERE discord_id = $1 AND token_hash <> $2 RETURNING token_hash",
+                                  actor.id, actor.session_hash)
+    await state.hub.drop_sessions({r["token_hash"] for r in gone})
+    await audit(state, "auth.password_set", "security", actor=actor, result="Password changed. Every other session was signed out.")
+    return {"ok": True}
 
 
 @router.get("/me")
