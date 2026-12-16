@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+@font-face { font-family: "Nosifer"; src: url("/assets/fonts/nosifer-latin-400-normal.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Creepster"; src: url("/assets/fonts/creepster-latin-400-normal.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Inter"; src: url("/assets/fonts/inter-latin-ext-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20C0; }
+@font-face { font-family: "Inter"; src: url("/assets/fonts/inter-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212; }
+
+@theme {
+  --color-ink: #080506;
+  --color-pit: #120609;
+  --color-panel: #1b090d;
+  --color-raised: #240c12;
+  --color-line: #351016;
+  --color-line-strong: #5a1a24;
+  --color-crimson: #8b0000;
+  --color-blood: #c00020;
+  --color-hot: #ff1738;
+  --color-mute: #a58d92;
+  --color-bone: #f5edef;
+  --color-good: #2fa66a;
+  --color-warn: #d9a13b;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-horror: "Nosifer", "Creepster", serif;
+  --font-creep: "Creepster", "Inter", cursive;
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --animate-pulse-dot: pulse-dot 2s ease-in-out infinite;
+}
+
+@layer base {
+  html { background: var(--color-ink); color: var(--color-bone); color-scheme: dark; scrollbar-color: var(--color-line-strong) transparent; }
+  body { margin: 0; font-family: var(--font-sans); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--color-hot); outline-offset: 2px; }
+  ::selection { background: var(--color-blood); color: white; }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+}
+
+@layer components {
+  .panel { background: var(--color-panel); border: 1px solid var(--color-line); border-radius: 3px; }
+  .label { font-size: 12px; font-weight: 550; color: var(--color-mute); }
+  .field { width: 100%; background: var(--color-ink); border: 1px solid var(--color-line); border-radius: 3px; padding: 8px 10px; color: var(--color-bone); transition: border-color .15s; }
+  .field:hover { border-color: var(--color-line-strong); }
+  .field:focus { border-color: var(--color-hot); outline: none; box-shadow: 0 0 0 1px var(--color-hot); }
+  .field::placeholder { color: #75595f; }
+  .field:disabled { opacity: .55; }
+  select.field { appearance: none; padding-right: 28px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23A58D92' fill='none' stroke-width='1.500'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; }
+  .num { font-variant-numeric: tabular-nums; }
+  .scan { background-image: repeating-linear-gradient(0deg, rgb(255 23 56 / .022) 0 1px, transparent 1px 3px); }
+}
+
+@keyframes pulse-dot { 50% { opacity: .35; } }
+@keyframes drip-fall { 0% { transform: translateY(0) scaleY(.6); opacity: 0; } 8% { opacity: 1; transform: translateY(0) scaleY(1); } 22% { transform: translateY(2vh) scaleY(1.150); } 100% { transform: translateY(105vh) scaleY(1.500); opacity: 1; } }
+@keyframes wet { 0%, 100% { background-position: 120% 0; } 50% { background-position: -20% 100%; } }
+@keyframes creep { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(2.500%); } }
+@keyframes breathe { 0%, 100% { transform: translateY(0) rotate(-.4deg); } 50% { transform: translateY(-6px) rotate(.6deg); } }
+@keyframes flicker { 0%, 92%, 96%, 100% { opacity: 1; } 94% { opacity: .55; } 97% { opacity: .8; } }
+@keyframes edge-glow { 0%, 100% { box-shadow: 0 0 0 1px rgb(192 0 32 / .55), 0 0 18px rgb(192 0 32 / .12); } 50% { box-shadow: 0 0 0 1px rgb(255 23 56 / .8), 0 0 30px rgb(192 0 32 / .32); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  .only-motion { display: none !important; }
+}
