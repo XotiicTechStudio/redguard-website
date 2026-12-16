@@ -27,7 +27,7 @@ export const bytes = (n: number) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 
 export const hex = (color: number) => `#${color.toString(16).padStart(6, "0").toUpperCase()}`;
 
 const ACTION_NAMES: Record<string, string> = {
-  "server.update": "Server settings updated", "channel.create": "Channel created", "channel.bulk_create": "Channels created", "channel.edit": "Channel updated",
+  "server.update": "Server settings updated", "server.reset": "Server cleared for a fresh start", "channel.create": "Channel created", "channel.bulk_create": "Channels created", "channel.edit": "Channel updated",
   "channel.permissions": "Channel permissions updated", "channel.reorder": "Channels reordered", "channel.delete": "Channels deleted",
   "channel.protection": "Channel protection changed", "role.create": "Role created", "role.edit": "Role updated", "role.reorder": "Roles reordered",
   "role.delete": "Roles deleted", "message.send": "Message sent", "message.schedule": "Message scheduled", "message.schedule_cancel": "Schedule cancelled",

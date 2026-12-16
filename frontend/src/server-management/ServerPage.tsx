@@ -14,14 +14,15 @@ import { AutoSetup } from "./AutoSetup";
 import { Backups } from "./Backups";
 import { Channels } from "./Channels";
 import { ControlContext, useControl } from "./context";
+import { FreshStart } from "./FreshStart";
 import { Invites } from "./Invites";
 import { Messages } from "./Messages";
 import { Roles } from "./Roles";
 import { Settings } from "./Settings";
 
-type Tab = "overview" | "auto" | "settings" | "channels" | "roles" | "messages" | "invites" | "backups" | "activity";
+type Tab = "overview" | "auto" | "fresh" | "settings" | "channels" | "roles" | "messages" | "invites" | "backups" | "activity";
 const TABS: [Tab, string, Permission | null][] = [["overview", "Overview", null], ["auto", "Auto setup", null], ["settings", "Settings", "server.settings"], ["channels", "Channels", null], ["roles", "Roles", null], ["messages", "Messages", "messages.send"],
-  ["invites", "Invitations", "invites.manage"], ["backups", "Backups", "backups.create"], ["activity", "History", "logs.view"]];
+  ["invites", "Invitations", "invites.manage"], ["backups", "Backups", "backups.create"], ["fresh", "Fresh start", "channels.delete"], ["activity", "History", "logs.view"]];
 
 function Summary() {
   const { server: s, live: l } = useControl(), kinds = (t: string) => l.channels.filter((c) => c.type === t).length;
@@ -55,6 +56,6 @@ export function ServerPage() {
     <Tabs label="Server" tabs={tabs.map(([key, label]) => ({ key, label }))} value={current} onChange={(t) => navigate(`/admin/servers/${id}/${t}`)} />
     {op.current && <div role="status" className="flex flex-wrap items-center gap-3 rounded-md border border-warn px-4 py-2.5"><span className="size-2 animate-ping rounded-full bg-warn" aria-hidden /><span className="flex-1">{op.current.result ?? "Waiting for Discord"}</span><Button onClick={op.cancel}>Stop</Button></div>}
     {current === "activity" ? <ActivityLog serverId={id} /> : !s.connected ? <Note>The bot is no longer in this server. Only its history is available.</Note> : live.error && !live.data ? <ErrorBox text={errorText(live.error)} onRetry={() => live.refetch()} /> : !value ? <Skeleton className="h-64" />
-      : <ControlContext.Provider value={value}>{current === "overview" ? <Summary /> : current === "auto" ? <AutoSetup /> : current === "settings" ? <Settings /> : current === "channels" ? <Channels /> : current === "roles" ? <Roles /> : current === "messages" ? <Messages /> : current === "invites" ? <Invites /> : <Backups />}</ControlContext.Provider>}
+      : <ControlContext.Provider value={value}>{current === "overview" ? <Summary /> : current === "auto" ? <AutoSetup /> : current === "fresh" ? <FreshStart /> : current === "settings" ? <Settings /> : current === "channels" ? <Channels /> : current === "roles" ? <Roles /> : current === "messages" ? <Messages /> : current === "invites" ? <Invites /> : <Backups />}</ControlContext.Provider>}
   </div>;
 }

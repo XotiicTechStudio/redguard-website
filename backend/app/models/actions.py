@@ -284,6 +284,11 @@ class BackupCreate(Strict):
     label: str = Field(default="", max_length=80)
 
 
+class ServerReset(Strict):
+    roles: bool = True          # also delete the roles; who had them is saved
+    starter: bool = True        # leave one channel called general
+
+
 class BackupRestore(Strict):
     backup_id: UUID
     parts: list[Literal["roles", "channels", "permissions", "settings"]] = Field(min_length=1, max_length=4)
@@ -302,6 +307,7 @@ class Action:
 
 ACTIONS: dict[str, Action] = {
     "server.update": Action(ServerUpdate, "server.settings", "server", "Server settings updated"),
+    "server.reset": Action(ServerReset, "channels.delete", "server", "Server cleared for a fresh start", lambda p: True),
     "channel.create": Action(ChannelCreate, "channels.manage", "channel", "Channel created"),
     "channel.bulk_create": Action(ChannelBulkCreate, "channels.manage", "channel", "Channels created"),
     "channel.edit": Action(ChannelEdit, "channels.manage", "channel", "Channel updated", target=lambda p: p.channel_id),
