@@ -1,0 +1,32 @@
+# Render Blueprint: New > Blueprint, pick this repository.
+databases:
+  - name: redguard-db
+    plan: free              # a free database is deleted after 30 days. Choose a paid plan to keep your data.
+    postgresMajorVersion: "16"
+services:
+  - type: web
+    name: redguard
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free              # sleeps after 15 quiet minutes. "starter" stays awake.
+    numInstances: 1         # must stay 1: the bot connects to this one process
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase: { name: redguard-db, property: connectionString }
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: BOT_SERVICE_SECRET
+        generateValue: true # copy this value to Discloud
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip
+      - key: HOME_SERVER_ID
+        value: "1582722018103525489"
+      - key: DISCORD_CLIENT_ID
+        sync: false
+      - key: DISCORD_CLIENT_SECRET
+        sync: false
+      - key: DISCORD_OAUTH_REDIRECT_URI
+        sync: false
+      - key: OWNER_USER_ID
+        sync: false
