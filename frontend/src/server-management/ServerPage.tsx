@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Mail } from "lucide-react";
+import { Mail, WandSparkles } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../authentication/Auth";
@@ -10,6 +10,7 @@ import { count, dateTime } from "../lib/format";
 import { useOperation } from "../lib/operation";
 import { T } from "../lib/site";
 import type { Live, Permission, Server } from "../lib/types";
+import { AutoSetup } from "./AutoSetup";
 import { Backups } from "./Backups";
 import { Channels } from "./Channels";
 import { ControlContext, useControl } from "./context";
@@ -18,8 +19,8 @@ import { Messages } from "./Messages";
 import { Roles } from "./Roles";
 import { Settings } from "./Settings";
 
-type Tab = "overview" | "settings" | "channels" | "roles" | "messages" | "invites" | "backups" | "activity";
-const TABS: [Tab, string, Permission | null][] = [["overview", "Overview", null], ["settings", "Settings", "server.settings"], ["channels", "Channels", null], ["roles", "Roles", null], ["messages", "Messages", "messages.send"],
+type Tab = "overview" | "auto" | "settings" | "channels" | "roles" | "messages" | "invites" | "backups" | "activity";
+const TABS: [Tab, string, Permission | null][] = [["overview", "Overview", null], ["auto", "Auto setup", null], ["settings", "Settings", "server.settings"], ["channels", "Channels", null], ["roles", "Roles", null], ["messages", "Messages", "messages.send"],
   ["invites", "Invitations", "invites.manage"], ["backups", "Backups", "backups.create"], ["activity", "History", "logs.view"]];
 
 function Summary() {
@@ -50,10 +51,10 @@ export function ServerPage() {
   if (!server.data) return <Skeleton className="h-64" />;
   const s = server.data, tabs = TABS.filter(([, , p]) => !p || can(p)), current = (tabs.some(([k]) => k === tab) ? tab : "overview") as Tab;
   return <div className="grid gap-5">
-    <header className="flex flex-wrap items-center gap-4"><Avatar src={s.icon_url} name={s.name} size={56} /><div className="min-w-0 flex-1"><h1 className="m-0 truncate text-xl font-semibold">{s.name}</h1><p className="num m-0 text-mute">{s.id}</p></div>{me.is_owner && s.connected && <MessageOwner server={s} />}</header>
+    <header className="flex flex-wrap items-center gap-4"><Avatar src={s.icon_url} name={s.name} size={56} /><div className="min-w-0 flex-1"><h1 className="m-0 truncate text-xl font-semibold">{s.name}</h1><p className="num m-0 text-mute">{s.id}</p></div>{s.connected && current !== "auto" && <Button tone="primary" icon={<WandSparkles size={14} />} onClick={() => navigate(`/admin/servers/${id}/auto`)}>Auto setup</Button>}{me.is_owner && s.connected && <MessageOwner server={s} />}</header>
     <Tabs label="Server" tabs={tabs.map(([key, label]) => ({ key, label }))} value={current} onChange={(t) => navigate(`/admin/servers/${id}/${t}`)} />
     {op.current && <div role="status" className="flex flex-wrap items-center gap-3 rounded-md border border-warn px-4 py-2.5"><span className="size-2 animate-ping rounded-full bg-warn" aria-hidden /><span className="flex-1">{op.current.result ?? "Waiting for Discord"}</span><Button onClick={op.cancel}>Stop</Button></div>}
-    {current === "activity" ? <ActivityLog serverId={id} /> : !s.connected ? <Note>The bot is no longer in this server. Only its history is available.</Note> : live.error ? <ErrorBox text={errorText(live.error)} onRetry={() => live.refetch()} /> : !value ? <Skeleton className="h-64" />
-      : <ControlContext.Provider value={value}>{current === "overview" ? <Summary /> : current === "settings" ? <Settings /> : current === "channels" ? <Channels /> : current === "roles" ? <Roles /> : current === "messages" ? <Messages /> : current === "invites" ? <Invites /> : <Backups />}</ControlContext.Provider>}
+    {current === "activity" ? <ActivityLog serverId={id} /> : !s.connected ? <Note>The bot is no longer in this server. Only its history is available.</Note> : live.error && !live.data ? <ErrorBox text={errorText(live.error)} onRetry={() => live.refetch()} /> : !value ? <Skeleton className="h-64" />
+      : <ControlContext.Provider value={value}>{current === "overview" ? <Summary /> : current === "auto" ? <AutoSetup /> : current === "settings" ? <Settings /> : current === "channels" ? <Channels /> : current === "roles" ? <Roles /> : current === "messages" ? <Messages /> : current === "invites" ? <Invites /> : <Backups />}</ControlContext.Provider>}
   </div>;
 }

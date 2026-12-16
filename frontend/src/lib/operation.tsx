@@ -13,7 +13,7 @@ export function useOperation(serverId: string) {
   const client = useQueryClient(), toast = useToast();
   const [busy, setBusy] = useState(false), [current, setCurrent] = useState<Activity | null>(null);
 
-  const run = useCallback(async (action: string, params: Record<string, unknown>, confirm?: string): Promise<Activity | null> => {
+  const run = useCallback(async (action: string, params: Record<string, unknown>, confirm?: string, quiet?: (problem: string) => void): Promise<Activity | null> => {
     setBusy(true); setCurrent(null);
     try {
       let row = await api<Activity>(`/api/servers/${serverId}/operations`, { method: "POST", body: { action, params, confirm: confirm ?? null, idempotency_key: newKey() } });
@@ -26,11 +26,11 @@ export function useOperation(serverId: string) {
         else if (tick % 8 === 0) { row = await api<Activity>(`/api/operations/${id}`).catch(() => row); setCurrent(row); }
       }
       ["live", "servers", "backups", "invites", "activity", "overview"].forEach((k) => void client.invalidateQueries({ queryKey: [k] }));
-      if (row.status === "completed") toast(`${row.result ?? "Done"}.`, "good");
-      else toast([row.status === "cancelled" ? "Cancelled." : null, row.error_message, row.result ? `${row.result}.` : null].filter(Boolean).join(" ") || "That didn't work.", "bad");
+      if (row.status === "completed") { if (!quiet) toast(`${row.result ?? "Done"}.`, "good"); }
+      else (quiet ?? ((t: string) => toast(t, "bad")))([row.status === "cancelled" ? "Cancelled." : null, row.error_message, row.result ? `${row.result}.` : null].filter(Boolean).join(" ") || "That didn't work.");
       return row;
     } catch (error) {
-      toast(errorText(error), "bad");
+      if (quiet) quiet(errorText(error)); else toast(errorText(error), "bad");
       return null;
     } finally { setBusy(false); setCurrent(null); }
   }, [serverId, client, toast]);

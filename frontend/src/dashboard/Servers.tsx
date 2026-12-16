@@ -16,7 +16,7 @@ export function ServerCard({ server: s }: { server: Server }) {
         <span className="inline-flex items-center gap-1.5 self-start text-[12px] text-mute"><i aria-hidden className={`size-2 rounded-full ${s.connected ? "bg-good" : "bg-hot"}`} />{s.connected ? "Connected" : "Bot left"}</span></div>
       <dl className="num m-0 mt-4 grid grid-cols-4 gap-2">{([["Members", s.member_count], ["Channels", s.channel_count], ["Roles", s.role_count], ["Operations", s.operations]] as const).map(([k, v]) =>
         <div key={k} className="min-w-0"><dt className="truncate text-[12px] text-mute"><T>{k}</T></dt><dd className="m-0 font-semibold">{count(v)}</dd></div>)}</dl>
-    </Link></motion.article>;
+    </Link>{s.connected && <Link to={`/admin/servers/${s.id}/auto`} className="block border-t border-line px-4 py-2.5 text-center font-semibold text-hot hover:bg-raised"><T>Auto setup</T></Link>}</motion.article>;
 }
 
 export function Servers() {
