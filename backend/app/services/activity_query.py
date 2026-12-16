@@ -13,7 +13,7 @@ from .audit import OWNER_ONLY_CATEGORIES
 
 Status = Literal["pending", "running", "completed", "failed", "cancelled", "rejected"]
 Category = Literal["bot", "server", "channel", "role", "message", "invitation", "administrator", "security",
-                   "backup", "system", "errors"]
+                   "backup", "system", "moderation", "errors"]
 SORTS = {"time": "requested_at", "duration": "duration_ms", "action": "action_type", "server": "server_name_snapshot",
          "administrator": "administrator_name", "status": "status"}
 

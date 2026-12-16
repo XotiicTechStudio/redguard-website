@@ -49,11 +49,11 @@ async def form_token(state: State = Depends(get_state)):
 
 @router.get("/public/reviews")
 async def public_reviews(page: int = Query(1, ge=1, le=500), state: State = Depends(get_state)):
-    summary = await state.pool.fetchrow("SELECT count(*) AS count, round(avg(rating), 1)::float AS average "
-                                        "FROM reviews WHERE status = 'approved'")
+    # No average on purpose: with only one possible rating it would look like a score that it isn't.
+    count = await state.pool.fetchval("SELECT count(*) FROM reviews WHERE status = 'approved'")
     rows = await state.pool.fetch("SELECT id, display_name, rating, body, created_at FROM reviews WHERE status = 'approved' "
                                   "ORDER BY created_at DESC LIMIT 6 OFFSET $1", (page - 1) * 6)
-    return {"count": summary["count"], "average": summary["average"], "page": page,
+    return {"count": count, "page": page,
             "items": [{"id": str(r["id"]), "display_name": r["display_name"], "rating": r["rating"], "body": r["body"],
                        "created_at": r["created_at"].date().isoformat()} for r in rows]}
 

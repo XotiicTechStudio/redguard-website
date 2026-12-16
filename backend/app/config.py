@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     # Set = commands are sent to this HTTPS address (needs a Discloud TYPE=site app).
     bot_service_url: str = ""
 
+    # The one server where the bot accepts ! commands. 0 turns them off.
+    home_server_id: int = 1582722018103525489
+
     environment: str = Field(default="production", pattern="^(production|development)$")
     require_discord_2fa: bool = False
     session_hours: int = Field(default=12, ge=1, le=168)

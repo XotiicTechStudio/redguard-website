@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Response
 from ..authentication.permissions import Actor
 from ..authentication.sessions import require, scoped
 from ..errors import ApiError, not_found
-from ..models.requests import WallPropose
+from ..models.requests import WallPropose, WallPublish
 from ..services import wall
 from ..services.audit import audit
 from ..state import State, get_state
@@ -15,17 +15,17 @@ from ..state import State, get_state
 router = APIRouter(prefix="/api", tags=["wall"])
 
 
-def _admin_row(r) -> dict:
-    return {**wall.public_entry(r), "server_id": str(r["server_id"]), "operation_id": str(r["operation_id"]),
-            "status": r["status"], "consent_at": r["consent_at"].isoformat() if r["consent_at"] else None,
+def _admin_row(r, can_publish: bool) -> dict:
+    return {"can_publish": can_publish, "consent_basis": r["consent_basis"], **wall.public_entry(r), "server_id": str(r["server_id"]), "operation_id": str(r["operation_id"]),
+            "status": r["status"], "content_hash": r["content_hash"], "consent_at": r["consent_at"].isoformat() if r["consent_at"] else None,
             "updated_at": r["updated_at"].isoformat()}
 
 
 @router.get("/wall")
 async def entries(actor: Actor = Depends(require("wall.manage")), state: State = Depends(get_state)):
-    rows = await state.pool.fetch("SELECT * FROM wall_entries WHERE $1::bigint[] IS NULL OR server_id = ANY($1) "
-                                  "ORDER BY updated_at DESC", actor.scope)
-    return [_admin_row(r) for r in rows]
+    rows = await state.pool.fetch("SELECT w.*, s.owner_id FROM wall_entries w JOIN servers s USING (server_id) "
+                                  "WHERE $1::bigint[] IS NULL OR server_id = ANY($1) ORDER BY w.updated_at DESC", actor.scope)
+    return [_admin_row(r, actor.is_owner or r["owner_id"] == actor.id) for r in rows]
 
 
 @router.get("/servers/{server_id}/wall-events")
@@ -43,7 +43,7 @@ async def propose(server_id: int, body: WallPropose, actor: Actor = Depends(scop
                   state: State = Depends(get_state)):
     server = await state.pool.fetchrow("SELECT * FROM servers WHERE server_id = $1 AND connected", server_id)
     if server is None:
-        raise ApiError(409, "NOT_CONNECTED", "The bot must be in that server so its owner can approve the entry.")
+        raise ApiError(409, "NOT_CONNECTED", "The bot must be in that server to add an entry.")
     event_at = await state.pool.fetchval(
         "SELECT requested_at FROM activity_logs WHERE operation_id = $1 AND server_id = $2 AND status = 'completed'",
         body.operation_id, server_id)
@@ -69,7 +69,12 @@ async def propose(server_id: int, body: WallPropose, actor: Actor = Depends(scop
                 after={"reason": body.reason, "invite_url": body.invite_url}, result="Waiting for the server owner's approval")
     state.hub.to_public("wall")
     state.hub.to_admins("wall", server_id)
-    return _admin_row(row)
+    return _admin_row(row, actor.is_owner or server["owner_id"] == actor.id)
+
+
+@router.post("/servers/{server_id}/wall/publish")
+async def publish(server_id: int, body: WallPublish, actor: Actor = Depends(scoped("wall.manage")), state: State = Depends(get_state)):
+    return _admin_row(await wall.publish(state, server_id, actor, body.content_hash), True)
 
 
 @router.delete("/servers/{server_id}/wall")

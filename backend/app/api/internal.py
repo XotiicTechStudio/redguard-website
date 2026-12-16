@@ -36,7 +36,7 @@ async def _refused(state: State, conn: Request | WebSocket, exc: ProtocolError) 
         pass
 
 
-async def signed(request: Request, state: State = Depends(get_state)) -> dict[str, Any]:
+async def signed_bytes(request: Request, state: State = Depends(get_state)) -> bytes:
     body = await request.body()
     try:
         if len(body) > MAX_BODY_BYTES:
@@ -45,6 +45,10 @@ async def signed(request: Request, state: State = Depends(get_state)) -> dict[st
     except ProtocolError as exc:
         await _refused(state, request, exc)
         raise ApiError(401, "UNSIGNED", "A valid service signature is required.") from None
+    return body
+
+
+async def signed(body: bytes = Depends(signed_bytes)) -> dict[str, Any]:
     return json.loads(body) if body else {}
 
 
@@ -100,7 +104,7 @@ async def _forget_guild(state: State, server_id: int) -> None:
                                      "WHERE server_id = $1 AND connected RETURNING name", server_id)
     if name is None:
         return
-    # Its owner can no longer use /wall there, so a public entry must not outlive the connection.
+    # A public entry must not outlive the connection: nobody there could see or manage it any more.
     if await wall.take_down(state, server_id):
         state.hub.to_public("wall")
     await audit(state, "server.removed", "server", server_id=server_id, server_name=name,
@@ -144,20 +148,3 @@ async def media(media_id: UUID, state: State = Depends(get_state)):
     if row is None:
         raise not_found("That image")
     return Response(row["data"], media_type=row["mime"], headers={"X-Filename": row["filename"]})
-
-
-@router.get("/wall/{server_id}", dependencies=[Depends(signed)])
-async def wall_entry(server_id: int, state: State = Depends(get_state)):
-    r = await state.pool.fetchrow("SELECT * FROM wall_entries WHERE server_id = $1", server_id)
-    if r is None or r["status"] in ("declined", "removed"):
-        return {"entry": None}
-    return {"entry": {"status": r["status"], "content_hash": r["content_hash"], "server_name": r["server_name"], "reason": r["reason"],
-                      "event_at": r["event_at"].isoformat(), "invite_url": r["invite_url"],
-                      "image_id": str(r["image_id"]) if r["image_id"] else None}}
-
-
-@router.post("/wall/{server_id}")
-async def wall_decision(server_id: int, body: dict = Depends(signed), state: State = Depends(get_state)):
-    if body.get("decision") not in ("approve", "decline", "optout"):
-        raise ApiError(422, "INVALID", "Unknown decision.")
-    return await wall.decide(state, server_id, int(body["user_id"]), body["decision"], body.get("content_hash"))

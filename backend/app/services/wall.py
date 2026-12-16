@@ -1,4 +1,4 @@
-"""The Wall of Naughty. Nothing is public until the server's own owner approves that exact content in Discord."""
+"""The Wall of Naughty. Nothing is public until someone confirms that the server's owner agreed to exactly that content."""
 from __future__ import annotations
 
 import hashlib
@@ -9,7 +9,8 @@ from uuid import UUID
 
 import httpx
 
-from ..errors import ApiError, not_found
+from ..authentication.permissions import Actor
+from ..errors import ApiError
 from ..security.uploads import clean_image
 from ..state import State
 from .audit import audit
@@ -45,37 +46,25 @@ async def _copy_icon(state: State, server_id: int) -> UUID | None:
         image.filename, image.mime, image.data, image.width, image.height)
 
 
-async def decide(state: State, server_id: int, user_id: int, decision: str, seen_hash: str | None) -> dict:
-    """Called by the bot after it verified the Discord interaction. The owner check is repeated here."""
-    owner_id = await state.pool.fetchval("SELECT owner_id FROM servers WHERE server_id = $1", server_id)
-    if owner_id != user_id:
-        raise ApiError(403, "NOT_OWNER", "Only the owner of this Discord server can decide that.")
-    row = await state.pool.fetchrow("SELECT * FROM wall_entries WHERE server_id = $1", server_id)
+async def publish(state: State, server_id: int, actor: Actor, seen_hash: str) -> dict:
+    """Publish an entry. The server's own owner may do it, and so may the REDGUARD owner, who then vouches that
+    the server's owner agreed. Which of the two it was is stored with the entry and in the audit log."""
+    owns_server = await state.pool.fetchval("SELECT owner_id FROM servers WHERE server_id = $1", server_id) == actor.id
+    if not owns_server and not actor.is_owner:
+        raise ApiError(403, "NOT_OWNER", "Only that server's owner or the REDGUARD owner can publish an entry.")
+    basis = "server_owner" if owns_server else "vouched"
+    icon_id = await _copy_icon(state, server_id)
+    row = await state.pool.fetchrow(
+        "UPDATE wall_entries SET status = 'published', consent_by = $2, consent_basis = $3, consent_at = now(), icon_id = $4, "
+        "updated_at = now() WHERE server_id = $1 AND status = 'awaiting_consent' AND content_hash = $5 RETURNING *",
+        server_id, actor.id, basis, icon_id, seen_hash)
     if row is None:
-        raise not_found("A Wall of Naughty entry for this server")
-    if decision == "approve":
-        if row["status"] != "awaiting_consent" or row["content_hash"] != seen_hash:
-            raise ApiError(409, "CHANGED", "This entry changed since you looked at it. Please review it again.")
-        icon_id = await _copy_icon(state, server_id)
-        done = await state.pool.fetchrow(
-            "UPDATE wall_entries SET status = 'published', consent_by = $2, consent_at = now(), icon_id = $3, updated_at = now() "
-            "WHERE id = $1 AND status = 'awaiting_consent' AND content_hash = $4 RETURNING *", row["id"], user_id, icon_id, seen_hash)
-        if done is None:
-            raise ApiError(409, "CHANGED", "This entry changed since you looked at it. Please review it again.")
-        result = "Server owner approved the public entry"
-    elif decision == "decline":
-        if row["status"] != "awaiting_consent":
-            raise ApiError(409, "NOT_WAITING", "There is nothing waiting for approval.")
-        await state.pool.execute("UPDATE wall_entries SET status = 'declined', updated_at = now() WHERE id = $1", row["id"])
-        result = "Server owner declined the public entry"
-    else:
-        await take_down(state, server_id)
-        result = "Server owner removed the entry from the public page"
-    await audit(state, f"wall.{decision}", "system", administrator_id=user_id, server_id=server_id, resource_id=str(row["id"]),
-                result=result)
+        raise ApiError(409, "CHANGED", "This entry changed since you looked at it. Please review it again.")
+    await audit(state, "wall.publish", "system", actor=actor, server_id=server_id, resource_id=str(row["id"]),
+                confirmation={"consent": basis, "owner_agreed": True}, result="Entry published")
     state.hub.to_public("wall")
     state.hub.to_admins("wall", server_id)
-    return {"ok": True}
+    return dict(row)
 
 
 async def take_down(state: State, server_id: int) -> bool:

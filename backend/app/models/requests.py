@@ -59,7 +59,7 @@ class AdminCreate(AdminUpsert):
 
 class ReviewSubmit(Strict):
     display_name: Annotated[OneLine, Field(min_length=2, max_length=40)]
-    rating: int = Field(ge=1, le=5)
+    rating: Literal[5]                       # house rule: the other stars are out of order, and the page says so
     body: str = Field(min_length=10, max_length=1000)
     form_token: str = Field(max_length=200)
     website: str = Field(default="", max_length=200)   # honeypot: people never see this field
@@ -67,6 +67,11 @@ class ReviewSubmit(Strict):
 
 class ReviewModerate(Strict):
     status: Literal["approved", "rejected", "pending"]
+
+
+class WallPublish(Strict):
+    content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    owner_agreed: Literal[True]              # the tick box: the server's owner agreed to this
 
 
 class WallPropose(Strict):

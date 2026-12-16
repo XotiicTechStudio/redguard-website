@@ -45,7 +45,7 @@ class Hub:
             if can_read(actor, entry["action_category"], server_id):
                 client.push(text)
 
-    def to_admins(self, type_: str, server_id: int | None = None, **data: Any) -> None:
+    def to_admins(self, type_: str, server_id: int | None = None, /, **data: Any) -> None:
         text = json.dumps({"type": type_, **data}, default=str)
         for client in self.admins:
             if server_id is None or (client.actor and client.actor.in_scope(server_id)):

@@ -44,6 +44,7 @@ CREATE TABLE servers (
     role_count    INTEGER     NOT NULL DEFAULT 0,
     connected     BOOLEAN     NOT NULL DEFAULT TRUE,
     protected_channel_ids BIGINT[] NOT NULL DEFAULT '{}',
+    mod_log_channel_id    BIGINT,
     first_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
     left_at       TIMESTAMPTZ
@@ -74,7 +75,7 @@ CREATE TABLE activity_logs (
     administrator_name   TEXT,
     action_type          TEXT        NOT NULL,
     action_category      TEXT        NOT NULL CHECK (action_category IN
-        ('bot','server','channel','role','message','invitation','administrator','security','backup','system')),
+        ('bot','server','channel','role','message','invitation','administrator','security','backup','system','moderation')),
     target_resource_id   TEXT,
     target_resource_name TEXT,
     before_state         JSONB,
@@ -205,6 +206,24 @@ CREATE TABLE reviews (
 CREATE INDEX reviews_public ON reviews (created_at DESC) WHERE status = 'approved';
 CREATE INDEX reviews_queue ON reviews (status, created_at DESC);
 
+CREATE TABLE moderation_cases (
+    id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    server_id      BIGINT      NOT NULL,
+    case_no        INTEGER     NOT NULL,
+    user_id        BIGINT      NOT NULL,
+    user_name      TEXT        NOT NULL,
+    moderator_id   BIGINT      NOT NULL,
+    moderator_name TEXT        NOT NULL,
+    action         TEXT        NOT NULL,
+    reason         TEXT,
+    expires_at     TIMESTAMPTZ,
+    closed_at      TIMESTAMPTZ,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (server_id, case_no)
+);
+CREATE INDEX moderation_user ON moderation_cases (server_id, user_id);
+CREATE INDEX moderation_due ON moderation_cases (expires_at) WHERE closed_at IS NULL AND expires_at IS NOT NULL;
+
 CREATE TABLE wall_entries (
     id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     server_id     BIGINT      NOT NULL UNIQUE,      -- a server appears at most once
@@ -218,7 +237,8 @@ CREATE TABLE wall_entries (
     status        TEXT        NOT NULL DEFAULT 'awaiting_consent'
         CHECK (status IN ('awaiting_consent','published','declined','removed')),
     content_hash  TEXT        NOT NULL,             -- consent is given for exactly this content
-    consent_by    BIGINT,
+    consent_by    BIGINT,                           -- who approved it, or who vouched that the owner agreed
+    consent_basis TEXT CHECK (consent_basis IN ('server_owner','vouched')),
     consent_at    TIMESTAMPTZ,
     created_by    BIGINT      NOT NULL,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),

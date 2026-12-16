@@ -201,12 +201,15 @@ async def apply_event(state: State, event: dict[str, Any]) -> None:
             row = await conn.fetchrow(
                 f"""INSERT INTO activity_logs (operation_id, server_id, server_name_snapshot, action_type,
                         action_category, status, result, error_code, error_message, requested_at, started_at,
-                        completed_at, duration_ms)
-                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$10,$10,0) ON CONFLICT (operation_id) DO NOTHING
+                        completed_at, duration_ms, administrator_id, administrator_name, target_resource_id,
+                        target_resource_name, before_state, after_state, quantity)
+                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$10,$10,0,$11,$12,$13,$14,$15,$16,$17) ON CONFLICT (operation_id) DO NOTHING
                     RETURNING {LIST_COLUMNS}""",
                 operation_id, int(event["server_id"]) if event.get("server_id") else None, event.get("server_name"),
                 event["action"], event.get("category", "bot"), status, event.get("result"), event.get("error_code"),
-                event.get("error_message"), _time(event["occurred_at"]))
+                event.get("error_message"), _time(event["occurred_at"]),
+                int(event["administrator_id"]) if event.get("administrator_id") else None, event.get("administrator_name"),
+                event.get("resource_id"), event.get("resource_name"), event.get("before"), event.get("after"), event.get("quantity") or 0)
         else:
             row = await conn.fetchrow(
                 f"""UPDATE activity_logs SET status = $2, started_at = coalesce(started_at, $3), completed_at = $4,
