@@ -62,7 +62,7 @@ export interface Schedule {
   id: string; channel_id: string; channel_name: string; params: { content?: string; embed?: { title?: string } }; run_at: string;
   status: "scheduled" | "dispatched" | "cancelled" | "missed"; operation_id: string | null;
 }
-export interface Review { id: string; display_name: string; rating: number; body: string; created_at: string; status: "pending" | "approved" | "rejected"; reply: { body: string; created_at: string } | null }
+export interface Review { id: string; display_name: string; rating: number; body: string; created_at: string; status: "pending" | "approved" | "rejected"; reply: string | null }
 export interface WallEntry { id: string; server_name: string; reason: string; event_at: string; invite_url: string | null; icon_url: string | null; image_url: string | null }
 export interface WallAdminEntry extends WallEntry {
   server_id: string; operation_id: string; status: "awaiting_consent" | "published" | "removed"; content_hash: string; consent_at: string | null;
